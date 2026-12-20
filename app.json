@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Bible",
+    "slug": "bible-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.bibleapp"
+    },
+    "android": {
+      "package": "com.example.bibleapp"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-font",
+      "expo-asset",
+      "expo-video"
+    ]
+  }
+}

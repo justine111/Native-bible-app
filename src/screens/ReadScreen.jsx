@@ -1,0 +1,278 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  BText,
+  Button,
+  Chip,
+  IconButton,
+  ProgressBar,
+  Row,
+  Screen,
+  Sheet,
+  space,
+  useTheme,
+} from '../beui';
+import ChapterView from '../components/ChapterView';
+import NarrationBar from '../components/NarrationBar';
+import NoteEditorSheet from '../components/NoteEditorSheet';
+import VerseActionSheet from '../components/VerseActionSheet';
+import { getBook, stepChapter } from '../data/books';
+import { setHighlight, toggleBookmark } from '../db/queries';
+import { useChapter } from '../hooks/useChapter';
+import { useNarration } from '../hooks/useNarration';
+import { useVersionLoader } from '../hooks/useVersionLoader';
+import { useVersions } from '../hooks/useVersions';
+import { useSettings } from '../store/settings';
+
+export default function ReadScreen({ navigation, route }) {
+  const t = useTheme();
+  const version = useSettings((s) => s.version);
+  const position = useSettings((s) => s.position);
+  const fontScale = useSettings((s) => s.fontScale);
+  const speechRate = useSettings((s) => s.speechRate);
+  const voiceId = useSettings((s) => s.voiceId);
+  const autoAdvance = useSettings((s) => s.autoAdvance);
+  const setPosition = useSettings((s) => s.setPosition);
+  const setVersion = useSettings((s) => s.setVersion);
+  const setFontScale = useSettings((s) => s.setFontScale);
+
+  const { book, chapter } = position;
+  const loader = useVersionLoader(version);
+  const { versions, refresh: refreshVersions } = useVersions();
+  const data = useChapter(version, book, chapter, loader.ready);
+
+  const [focusVerse, setFocusVerse] = useState(null);
+  const [target, setTarget] = useState(null);
+  const [noteDraft, setNoteDraft] = useState(null);
+  const [versionSheet, setVersionSheet] = useState(false);
+  const [sizeSheet, setSizeSheet] = useState(false);
+  const autoPlayRef = useRef(false);
+
+  const versionAbbr = (versions.find((v) => v.id === version) || { abbr: version.toUpperCase() }).abbr;
+  const title = `${getBook(book).name}, chapter ${chapter}`;
+
+  const handleFinished = () => {
+    if (!autoAdvance) return;
+    const next = stepChapter(book, chapter, 1);
+    if (next) {
+      autoPlayRef.current = true;
+      setPosition(next.book, next.chapter);
+    }
+  };
+
+  const narration = useNarration({
+    verses: data.verses,
+    title,
+    rate: speechRate,
+    voiceId,
+    onFinished: handleFinished,
+  });
+  const { stop: stopNarration, play: playNarration } = narration;
+
+  // Jumps from Stories, Search and Saved arrive as route params.
+  useEffect(() => {
+    const p = route.params;
+    if (!p || !p.book) return;
+    setPosition(p.book, p.chapter || 1);
+    setFocusVerse(p.verse || null);
+    if (p.autoplay) autoPlayRef.current = true;
+    navigation.setParams({ book: undefined, chapter: undefined, verse: undefined, autoplay: undefined });
+  }, [route.params, navigation, setPosition]);
+
+  // Any change of place stops the current narration; autoplay restarts it once the new text is in.
+  useEffect(() => {
+    stopNarration();
+  }, [book, chapter, version, stopNarration]);
+
+  useEffect(() => {
+    if (autoPlayRef.current && !data.loading && data.verses.length) {
+      autoPlayRef.current = false;
+      playNarration();
+    }
+  }, [data.loading, data.verses, playNarration]);
+
+  useEffect(() => {
+    if (versionSheet) refreshVersions();
+  }, [versionSheet, refreshVersions]);
+
+  const goChapter = useCallback(
+    (p) => {
+      setFocusVerse(null);
+      setPosition(p.book, p.chapter);
+    },
+    [setPosition]
+  );
+
+  const onVersePress = useCallback(
+    (item) => setTarget({ book, chapter, verse: item.verse, text: item.text }),
+    [book, chapter]
+  );
+
+  const toggleNarration = () => {
+    if (narration.status === 'playing') narration.pause();
+    else narration.play();
+  };
+
+  const header = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
+        gap: space.sm,
+      }}
+    >
+      <Pressable
+        onPress={() => navigation.navigate('BookPicker')}
+        accessibilityRole="button"
+        accessibilityLabel="Choose book and chapter"
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+      >
+        <BText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {getBook(book).name} {chapter}
+        </BText>
+        <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
+      </Pressable>
+      <Chip label={versionAbbr} onPress={() => setVersionSheet(true)} />
+      <IconButton icon="text" label="Text size" onPress={() => setSizeSheet(true)} />
+      {narration.status === 'idle' ? (
+        <Button small icon="headset" label="Listen" onPress={narration.play} disabled={!data.verses.length} />
+      ) : null}
+    </View>
+  );
+
+  let body;
+  if (loader.error) {
+    body = (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+        <BText variant="heading">Could not load {versionAbbr}</BText>
+        <BText variant="body" soft style={{ textAlign: 'center', marginTop: space.sm }}>
+          {String(loader.error.message || loader.error)}
+        </BText>
+        <Button
+          variant="soft"
+          label="Switch to KJV"
+          onPress={() => setVersion('kjv')}
+          style={{ marginTop: space.lg }}
+        />
+      </View>
+    );
+  } else if (!loader.ready) {
+    body = (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl, gap: space.md }}>
+        <BText variant="heading">Preparing {versionAbbr}</BText>
+        <BText variant="caption" soft style={{ textAlign: 'center' }}>
+          Saving all 66 books to your phone so you can read offline. This only happens once per version.
+        </BText>
+        <ProgressBar value={loader.progress} style={{ width: 220 }} />
+      </View>
+    );
+  } else {
+    body = (
+      <ChapterView
+        book={book}
+        chapter={chapter}
+        versionAbbr={versionAbbr}
+        verses={data.verses}
+        highlights={data.highlights}
+        bookmarks={data.bookmarks}
+        noteVerses={data.noteVerses}
+        fontScale={fontScale}
+        currentIndex={narration.status === 'idle' ? null : narration.index}
+        focusVerse={focusVerse}
+        onVersePress={onVersePress}
+        onGoChapter={goChapter}
+      />
+    );
+  }
+
+  return (
+    <Screen>
+      {header}
+      {body}
+      {narration.status !== 'idle' ? (
+        <NarrationBar
+          status={narration.status}
+          index={narration.index}
+          total={data.verses.length}
+          title={title}
+          onToggle={toggleNarration}
+          onPrev={() => narration.skip(-1)}
+          onNext={() => narration.skip(1)}
+          onStop={narration.stop}
+        />
+      ) : null}
+
+      <VerseActionSheet
+        target={target}
+        versionAbbr={versionAbbr}
+        highlight={target ? data.highlights[target.verse] : null}
+        bookmarked={target ? data.bookmarks.has(target.verse) : false}
+        onClose={() => setTarget(null)}
+        onHighlight={async (color) => {
+          await setHighlight(target.book, target.chapter, target.verse, color);
+          data.refresh();
+        }}
+        onBookmark={async () => {
+          await toggleBookmark(target.book, target.chapter, target.verse);
+          data.refresh();
+        }}
+        onNote={() => {
+          setNoteDraft({ book: target.book, chapter: target.chapter, verse: target.verse });
+          setTarget(null);
+        }}
+        onListen={() => {
+          const i = data.verses.findIndex((v) => v.verse === target.verse);
+          narration.playFrom(i);
+          setTarget(null);
+        }}
+      />
+
+      <NoteEditorSheet
+        visible={!!noteDraft}
+        note={noteDraft}
+        onClose={() => setNoteDraft(null)}
+        onSaved={() => {
+          setNoteDraft(null);
+          data.refresh();
+        }}
+      />
+
+      <Sheet visible={versionSheet} onClose={() => setVersionSheet(false)} title="Bible version">
+        {versions.map((v) => (
+          <Row
+            key={v.id}
+            title={`${v.abbr}  ${v.name}`}
+            subtitle={v.loaded ? v.note : `${v.note}. Loads the first time you pick it.`}
+            right={v.id === version ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
+            onPress={() => {
+              setVersion(v.id);
+              setVersionSheet(false);
+            }}
+            style={{ paddingHorizontal: 0 }}
+          />
+        ))}
+      </Sheet>
+
+      <Sheet visible={sizeSheet} onClose={() => setSizeSheet(false)} title="Text size">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Button
+            variant="soft"
+            label="Smaller"
+            onPress={() => setFontScale(Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10))}
+            style={{ flex: 1 }}
+          />
+          <BText variant="heading">{Math.round(fontScale * 100)}%</BText>
+          <Button
+            variant="soft"
+            label="Larger"
+            onPress={() => setFontScale(Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10))}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Sheet>
+    </Screen>
+  );
+}
