@@ -19,8 +19,8 @@ const light = {
 
 const dark = {
   mode: "dark",
-  bg: "#0E1318",
-  surface: "#161D24",
+  bg: "#151515",
+  surface: "#151515",
   surfaceAlt: "#1F2830",
   ink: "#E7ECF1",
   inkSoft: "#93A1AE",
