@@ -1,19 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Ionicons } from '@expo/vector-icons';
 import {
   BText,
   Button,
+  Card,
+  CardContent,
+  CardDescription,
   Chip,
   Divider,
   ProgressBar,
   Row,
   Screen,
-  Segmented,
   Sheet,
-  Surface,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   space,
   useTheme,
 } from '../beui';
@@ -42,7 +47,7 @@ function Section({ title, children }) {
 export default function SettingsScreen() {
   const t = useTheme();
   const s = useSettings();
-  const { versions, refresh } = useVersions();
+  const { versions, refresh, onlineError } = useVersions();
   const [voices, setVoices] = useState([]);
   const [voiceSheet, setVoiceSheet] = useState(false);
   const [importing, setImporting] = useState(null); // null | progress 0..1
@@ -60,6 +65,8 @@ export default function SettingsScreen() {
   }, []);
 
   const currentVoice = voices.find((v) => v.identifier === s.voiceId);
+  const onlineVersions = versions.filter((v) => v.source === 'youversion');
+  const esvAvailable = onlineVersions.some((v) => /(?:^|\W)ESV(?:\W|$)/i.test(`${v.abbr} ${v.name}`));
 
   const previewVoice = useCallback(
     (identifier) => {
@@ -76,8 +83,8 @@ export default function SettingsScreen() {
       const res = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
       if (res.canceled || !res.assets || !res.assets.length) return;
       setImporting(0);
-      const response = await fetch(res.assets[0].uri);
-      const json = await response.json();
+      const contents = await new File(res.assets[0].uri).text();
+      const json = JSON.parse(contents);
       await importTranslation(json, setImporting);
       await refresh();
       s.setVersion(json.id);
@@ -112,15 +119,17 @@ export default function SettingsScreen() {
 
         <Section title="Appearance">
           <View style={{ paddingHorizontal: space.lg }}>
-            <Segmented
+            <Tabs
               value={s.themeMode}
-              onChange={s.setThemeMode}
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-            />
+              onValueChange={s.setThemeMode}
+              variant="segment"
+            >
+              <TabsList className="w-full" stretch>
+                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="light">Light</TabsTrigger>
+                <TabsTrigger value="dark">Dark</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </View>
         </Section>
 
@@ -140,6 +149,16 @@ export default function SettingsScreen() {
               }
             />
           ))}
+          {onlineError ? (
+            <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
+              Could not load YouVersion versions: {String(onlineError.message || onlineError)}
+            </BText>
+          ) : null}
+          {!onlineError && onlineVersions.length > 0 && !esvAvailable ? (
+            <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
+              ESV is not listed for this App Key. Contact YouVersion if you expect it to be available.
+            </BText>
+          ) : null}
           <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
             <Button
               variant="soft"
@@ -150,8 +169,9 @@ export default function SettingsScreen() {
             />
             {importing !== null ? <ProgressBar value={importing} /> : null}
             <BText variant="caption" soft>
-              NIV, ESV and other copyrighted versions are not bundled. If you have a licence, import your own
-              copy as a JSON file. The format is in the README.
+              YouVersion versions load online. Only versions returned for this App Key are listed; check the
+              YouVersion portal if a licensed version you expect is missing. You can also import an authorized
+              JSON file; the format is in the README.
             </BText>
           </View>
         </Section>
@@ -183,12 +203,15 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="About">
-          <Surface style={{ marginHorizontal: space.lg }}>
-            <BText variant="caption" soft>
-              KJV, BSB and ASV are public domain and stored on your phone. Narration uses your phone's text to
-              speech voices, so it works offline for every chapter.
-            </BText>
-          </Surface>
+          <Card size="compact" style={{ marginHorizontal: space.lg }}>
+            <CardContent>
+              <CardDescription>
+                KJV, BSB and ASV are bundled for offline reading. YouVersion
+                chapters load online and are not stored permanently. Narration
+                uses your phone's text to speech voices.
+              </CardDescription>
+            </CardContent>
+          </Card>
         </Section>
       </ScrollView>
 

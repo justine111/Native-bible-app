@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BText, IconButton, Row, Screen, Segmented, radius, space, useTheme } from '../beui';
+import {
+  BText,
+  IconButton,
+  Row,
+  Screen,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  radius,
+  space,
+  useTheme,
+} from '../beui';
 import { NT_BOOKS, OT_BOOKS } from '../data/books';
 import { useSettings } from '../store/settings';
 
@@ -77,14 +88,12 @@ export default function BookPickerScreen({ navigation }) {
     <Screen>
       {header}
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-        <Segmented
-          value={testament}
-          onChange={setTestament}
-          options={[
-            { value: 'OT', label: 'Old Testament' },
-            { value: 'NT', label: 'New Testament' },
-          ]}
-        />
+        <Tabs value={testament} onValueChange={setTestament} variant="segment">
+          <TabsList className="w-full" stretch>
+            <TabsTrigger value="OT">Old Testament</TabsTrigger>
+            <TabsTrigger value="NT">New Testament</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </View>
       <FlatList
         key="books"

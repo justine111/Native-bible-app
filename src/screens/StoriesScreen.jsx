@@ -1,7 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BText, EmptyState, Field, Screen, Segmented, Surface, space, useTheme } from '../beui';
+import {
+  BText,
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Field,
+  Screen,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  space,
+  useTheme,
+} from '../beui';
 import { formatRef } from '../data/books';
 import { STORY_VIDEOS, storiesByTestament } from '../data/stories';
 
@@ -27,37 +43,41 @@ export default function StoriesScreen({ navigation }) {
         ListHeaderComponent={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
             <BText variant="display">Stories</BText>
-            <Segmented
-              value={testament}
-              onChange={setTestament}
-              options={[
-                { value: 'OT', label: 'Old Testament' },
-                { value: 'NT', label: 'New Testament' },
-              ]}
-            />
+            <Tabs value={testament} onValueChange={setTestament} variant="segment">
+              <TabsList className="w-full">
+                <TabsTrigger value="OT">Old Testament</TabsTrigger>
+                <TabsTrigger value="NT">New Testament</TabsTrigger>
+              </TabsList>
+            </Tabs>
             <Field placeholder="Find a story" value={filter} onChangeText={setFilter} autoCorrect={false} />
           </View>
         }
         ListEmptyComponent={<EmptyState icon="search" title="No stories match" body="Try a different word." />}
         renderItem={({ item }) => (
-          <Surface onPress={() => navigation.navigate('Story', { id: item.id })} style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <BText variant="heading" style={{ flex: 1 }}>
+          <Card
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Story', { id: item.id })}
+            size="compact"
+          >
+            <CardHeader>
+              <CardTitle>
                 {item.title}
+              </CardTitle>
+              <CardAction>
+                <Ionicons
+                  name={STORY_VIDEOS[item.id] ? 'play-circle' : 'play-circle-outline'}
+                  size={22}
+                  color={t.accent}
+                />
+              </CardAction>
+            </CardHeader>
+            <CardContent style={{ gap: space.xs }}>
+              <BText variant="caption" color={t.accent}>
+                {formatRef(item.book, item.chapter, item.verseStart, item.verseEnd)}
               </BText>
-              <Ionicons
-                name={STORY_VIDEOS[item.id] ? 'play-circle' : 'play-circle-outline'}
-                size={22}
-                color={t.accent}
-              />
-            </View>
-            <BText variant="caption" color={t.accent}>
-              {formatRef(item.book, item.chapter, item.verseStart, item.verseEnd)}
-            </BText>
-            <BText variant="body" soft>
-              {item.summary}
-            </BText>
-          </Surface>
+              <CardDescription>{item.summary}</CardDescription>
+            </CardContent>
+          </Card>
         )}
       />
     </Screen>

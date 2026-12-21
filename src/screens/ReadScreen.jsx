@@ -1,32 +1,37 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import {
   BText,
   Button,
   Chip,
   IconButton,
+  MorphingModal,
+  MorphingModalHeader,
   ProgressBar,
   Row,
   Screen,
   Sheet,
   space,
   useTheme,
-} from '../beui';
-import ChapterView from '../components/ChapterView';
-import NarrationBar from '../components/NarrationBar';
-import NoteEditorSheet from '../components/NoteEditorSheet';
-import VerseActionSheet from '../components/VerseActionSheet';
-import { getBook, stepChapter } from '../data/books';
-import { setHighlight, toggleBookmark } from '../db/queries';
-import { useChapter } from '../hooks/useChapter';
-import { useNarration } from '../hooks/useNarration';
-import { useVersionLoader } from '../hooks/useVersionLoader';
-import { useVersions } from '../hooks/useVersions';
-import { useSettings } from '../store/settings';
+} from "../beui";
+import ChapterView from "../components/ChapterView";
+import NarrationBar from "../components/NarrationBar";
+import NoteEditorSheet from "../components/NoteEditorSheet";
+import VerseActionSheet from "../components/VerseActionSheet";
+import { getBook, stepChapter } from "../data/books";
+import { setHighlight, toggleBookmark } from "../db/queries";
+import { useChapter } from "../hooks/useChapter";
+import { useNarration } from "../hooks/useNarration";
+import { useVersionLoader } from "../hooks/useVersionLoader";
+import { useVersions } from "../hooks/useVersions";
+import { useSettings } from "../store/settings";
 
 export default function ReadScreen({ navigation, route }) {
   const t = useTheme();
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const version = useSettings((s) => s.version);
   const position = useSettings((s) => s.position);
   const fontScale = useSettings((s) => s.fontScale);
@@ -48,8 +53,10 @@ export default function ReadScreen({ navigation, route }) {
   const [versionSheet, setVersionSheet] = useState(false);
   const [sizeSheet, setSizeSheet] = useState(false);
   const autoPlayRef = useRef(false);
+  const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
 
-  const versionAbbr = (versions.find((v) => v.id === version) || { abbr: version.toUpperCase() }).abbr;
+  const versionInfo = versions.find((v) => v.id === version);
+  const versionAbbr = versionInfo ? versionInfo.abbr : version.toUpperCase();
   const title = `${getBook(book).name}, chapter ${chapter}`;
 
   const handleFinished = () => {
@@ -77,7 +84,12 @@ export default function ReadScreen({ navigation, route }) {
     setPosition(p.book, p.chapter || 1);
     setFocusVerse(p.verse || null);
     if (p.autoplay) autoPlayRef.current = true;
-    navigation.setParams({ book: undefined, chapter: undefined, verse: undefined, autoplay: undefined });
+    navigation.setParams({
+      book: undefined,
+      chapter: undefined,
+      verse: undefined,
+      autoplay: undefined,
+    });
   }, [route.params, navigation, setPosition]);
 
   // Any change of place stops the current narration; autoplay restarts it once the new text is in.
@@ -101,34 +113,34 @@ export default function ReadScreen({ navigation, route }) {
       setFocusVerse(null);
       setPosition(p.book, p.chapter);
     },
-    [setPosition]
+    [setPosition],
   );
 
   const onVersePress = useCallback(
     (item) => setTarget({ book, chapter, verse: item.verse, text: item.text }),
-    [book, chapter]
+    [book, chapter],
   );
 
   const toggleNarration = () => {
-    if (narration.status === 'playing') narration.pause();
+    if (narration.status === "playing") narration.pause();
     else narration.play();
   };
 
   const header = (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         paddingHorizontal: space.lg,
         paddingVertical: space.sm,
         gap: space.sm,
       }}
     >
       <Pressable
-        onPress={() => navigation.navigate('BookPicker')}
+        onPress={() => navigation.navigate("BookPicker")}
         accessibilityRole="button"
         accessibilityLabel="Choose book and chapter"
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
       >
         <BText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
           {getBook(book).name} {chapter}
@@ -136,9 +148,19 @@ export default function ReadScreen({ navigation, route }) {
         <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
       </Pressable>
       <Chip label={versionAbbr} onPress={() => setVersionSheet(true)} />
-      <IconButton icon="text" label="Text size" onPress={() => setSizeSheet(true)} />
-      {narration.status === 'idle' ? (
-        <Button small icon="headset" label="Listen" onPress={narration.play} disabled={!data.verses.length} />
+      <IconButton
+        icon="text"
+        label="Text size"
+        onPress={() => setSizeSheet(true)}
+      />
+      {narration.status === "idle" ? (
+        <Button
+          small
+          icon="headset"
+          label="Listen"
+          onPress={narration.play}
+          disabled={!data.verses.length}
+        />
       ) : null}
     </View>
   );
@@ -146,27 +168,86 @@ export default function ReadScreen({ navigation, route }) {
   let body;
   if (loader.error) {
     body = (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: space.xl,
+        }}
+      >
         <BText variant="heading">Could not load {versionAbbr}</BText>
-        <BText variant="body" soft style={{ textAlign: 'center', marginTop: space.sm }}>
+        <BText
+          variant="body"
+          soft
+          style={{ textAlign: "center", marginTop: space.sm }}
+        >
           {String(loader.error.message || loader.error)}
         </BText>
         <Button
           variant="soft"
           label="Switch to KJV"
-          onPress={() => setVersion('kjv')}
+          onPress={() => setVersion("kjv")}
           style={{ marginTop: space.lg }}
         />
       </View>
     );
   } else if (!loader.ready) {
     body = (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl, gap: space.md }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: space.xxl,
+          gap: space.md,
+        }}
+      >
         <BText variant="heading">Preparing {versionAbbr}</BText>
-        <BText variant="caption" soft style={{ textAlign: 'center' }}>
-          Saving all 66 books to your phone so you can read offline. This only happens once per version.
+        <BText variant="caption" soft style={{ textAlign: "center" }}>
+          Saving all 66 books to your phone so you can read offline. This only
+          happens once per version.
         </BText>
         <ProgressBar value={loader.progress} style={{ width: 220 }} />
+      </View>
+    );
+  } else if (data.loading) {
+    body = (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: space.xl,
+        }}
+      >
+        <BText variant="heading">Loading chapter</BText>
+      </View>
+    );
+  } else if (data.error) {
+    body = (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: space.xl,
+        }}
+      >
+        <BText variant="heading">Could not load {versionAbbr}</BText>
+        <BText
+          variant="body"
+          soft
+          style={{ textAlign: "center", marginTop: space.sm }}
+        >
+          {String(data.error.message || data.error)}
+        </BText>
+        <Button
+          variant="soft"
+          label="Switch to KJV"
+          onPress={() => setVersion("kjv")}
+          style={{ marginTop: space.lg }}
+        />
       </View>
     );
   } else {
@@ -175,12 +256,13 @@ export default function ReadScreen({ navigation, route }) {
         book={book}
         chapter={chapter}
         versionAbbr={versionAbbr}
+        copyright={data.attribution}
         verses={data.verses}
         highlights={data.highlights}
         bookmarks={data.bookmarks}
         noteVerses={data.noteVerses}
         fontScale={fontScale}
-        currentIndex={narration.status === 'idle' ? null : narration.index}
+        currentIndex={narration.status === "idle" ? null : narration.index}
         focusVerse={focusVerse}
         onVersePress={onVersePress}
         onGoChapter={goChapter}
@@ -192,7 +274,7 @@ export default function ReadScreen({ navigation, route }) {
     <Screen>
       {header}
       {body}
-      {narration.status !== 'idle' ? (
+      {narration.status !== "idle" ? (
         <NarrationBar
           status={narration.status}
           index={narration.index}
@@ -220,7 +302,11 @@ export default function ReadScreen({ navigation, route }) {
           data.refresh();
         }}
         onNote={() => {
-          setNoteDraft({ book: target.book, chapter: target.chapter, verse: target.verse });
+          setNoteDraft({
+            book: target.book,
+            chapter: target.chapter,
+            verse: target.verse,
+          });
           setTarget(null);
         }}
         onListen={() => {
@@ -240,35 +326,76 @@ export default function ReadScreen({ navigation, route }) {
         }}
       />
 
-      <Sheet visible={versionSheet} onClose={() => setVersionSheet(false)} title="Bible version">
-        {versions.map((v) => (
-          <Row
-            key={v.id}
-            title={`${v.abbr}  ${v.name}`}
-            subtitle={v.loaded ? v.note : `${v.note}. Loads the first time you pick it.`}
-            right={v.id === version ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
-            onPress={() => {
-              setVersion(v.id);
-              setVersionSheet(false);
+      <MorphingModal
+        view={versionSheet ? "versions" : null}
+        onClose={() => setVersionSheet(false)}
+        bottomInset={insets.bottom}
+        accessibilityLabel="Bible version selector"
+      >
+        <View style={{ maxHeight: versionPickerMaxHeight }}>
+          <MorphingModalHeader title="Bible version" />
+          <ScrollView
+            style={{
+              flexShrink: 1,
+              maxHeight: Math.max(120, versionPickerMaxHeight - 64),
             }}
-            style={{ paddingHorizontal: 0 }}
-          />
-        ))}
-      </Sheet>
+            contentContainerStyle={{ paddingBottom: space.sm }}
+            showsVerticalScrollIndicator
+          >
+            {versions.map((v) => (
+              <Row
+                key={v.id}
+                title={`${v.abbr}  ${v.name}`}
+                subtitle={
+                  v.source === "youversion"
+                    ? v.note
+                    : v.loaded
+                      ? v.note
+                      : `${v.note}. Loads the first time you pick it.`
+                }
+                right={
+                  v.id === version ? (
+                    <Ionicons name="checkmark" size={20} color={t.accent} />
+                  ) : null
+                }
+                onPress={() => {
+                  setVersion(v.id);
+                  setVersionSheet(false);
+                }}
+                style={{ paddingHorizontal: 0 }}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      </MorphingModal>
 
-      <Sheet visible={sizeSheet} onClose={() => setSizeSheet(false)} title="Text size">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <Sheet
+        visible={sizeSheet}
+        onClose={() => setSizeSheet(false)}
+        title="Text size"
+      >
+        <View
+          style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
+        >
           <Button
             variant="soft"
             label="Smaller"
-            onPress={() => setFontScale(Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10))}
+            onPress={() =>
+              setFontScale(
+                Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10),
+              )
+            }
             style={{ flex: 1 }}
           />
           <BText variant="heading">{Math.round(fontScale * 100)}%</BText>
           <Button
             variant="soft"
             label="Larger"
-            onPress={() => setFontScale(Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10))}
+            onPress={() =>
+              setFontScale(
+                Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10),
+              )
+            }
             style={{ flex: 1 }}
           />
         </View>

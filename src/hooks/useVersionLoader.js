@@ -7,6 +7,12 @@ export function useVersionLoader(versionId) {
 
   useEffect(() => {
     let cancelled = false;
+    if (versionId.startsWith('yv:')) {
+      setState({ ready: true, progress: 1, error: null });
+      return () => {
+        cancelled = true;
+      };
+    }
     setState({ ready: false, progress: 0, error: null });
     ensureVersion(versionId, (progress) => {
       if (!cancelled) setState((s) => (s.ready ? s : { ...s, progress }));

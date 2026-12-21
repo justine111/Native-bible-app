@@ -1,6 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { BText, Chip, EmptyState, Field, Screen, Surface, fonts, space, useTheme } from '../beui';
+import {
+  BText,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Field,
+  Screen,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  fonts,
+  space,
+  useTheme,
+} from '../beui';
 import { formatRef } from '../data/books';
 import { searchVerses } from '../db/queries';
 import { useVersionLoader } from '../hooks/useVersionLoader';
@@ -35,12 +50,13 @@ export default function SearchScreen({ navigation }) {
   const [scope, setScope] = useState('all');
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
+  const onlineVersion = version.startsWith('yv:');
 
   const jump = parseReference(query);
   const trimmed = query.trim();
 
   useEffect(() => {
-    if (!loader.ready || trimmed.length < 3) {
+    if (onlineVersion || !loader.ready || trimmed.length < 3) {
       setResults([]);
       setBusy(false);
       return undefined;
@@ -58,7 +74,7 @@ export default function SearchScreen({ navigation }) {
       alive = false;
       clearTimeout(h);
     };
-  }, [trimmed, scope, version, loader.ready]);
+  }, [trimmed, scope, version, loader.ready, onlineVersion]);
 
   const open = (book, chapter, verse) =>
     navigation.navigate('Tabs', { screen: 'Read', params: { book, chapter, verse } });
@@ -81,19 +97,26 @@ export default function SearchScreen({ navigation }) {
               autoCapitalize="none"
               returnKeyType="search"
             />
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              {[
-                ['all', 'Whole Bible'],
-                ['OT', 'Old Testament'],
-                ['NT', 'New Testament'],
-              ].map(([value, label]) => (
-                <Chip key={value} label={label} selected={scope === value} onPress={() => setScope(value)} />
-              ))}
-            </View>
+            <Tabs value={scope} onValueChange={setScope} variant="segment">
+              <TabsList className="w-full">
+                <TabsTrigger value="all">Whole Bible</TabsTrigger>
+                <TabsTrigger value="OT">Old Testament</TabsTrigger>
+                <TabsTrigger value="NT">New Testament</TabsTrigger>
+              </TabsList>
+            </Tabs>
             {jump ? (
-              <Surface onPress={() => open(jump.book, jump.chapter, jump.verse)}>
-                <BText variant="label">Go to {formatRef(jump.book, jump.chapter, jump.verse)}</BText>
-              </Surface>
+              <Card
+                accessibilityRole="button"
+                onPress={() => open(jump.book, jump.chapter, jump.verse)}
+                size="compact"
+                variant="muted"
+              >
+                <CardHeader>
+                  <CardTitle>
+                    Go to {formatRef(jump.book, jump.chapter, jump.verse)}
+                  </CardTitle>
+                </CardHeader>
+              </Card>
             ) : null}
             {results.length >= 150 ? (
               <BText variant="caption" soft>
@@ -105,17 +128,31 @@ export default function SearchScreen({ navigation }) {
         ListEmptyComponent={
           trimmed.length < 3 ? (
             <EmptyState icon="search" title="Search all 66 books" body="Type at least 3 letters." />
+          ) : onlineVersion ? (
+            <EmptyState
+              icon="search"
+              title="Text search is unavailable"
+              body="YouVersion chapters are loaded online. You can still enter a Bible reference above."
+            />
           ) : busy ? null : (
             <EmptyState icon="search" title="No verses found" body={`Nothing matches \u201C${trimmed}\u201D in this version.`} />
           )
         }
         renderItem={({ item }) => (
-          <Surface onPress={() => open(item.book, item.chapter, item.verse)} style={{ gap: 6 }}>
-            <BText variant="label" accent>
-              {formatRef(item.book, item.chapter, item.verse)}
-            </BText>
-            <Highlighted text={item.text} query={trimmed} />
-          </Surface>
+          <Card
+            accessibilityRole="button"
+            onPress={() => open(item.book, item.chapter, item.verse)}
+            size="compact"
+          >
+            <CardHeader>
+              <CardTitle className="text-primary">
+                {formatRef(item.book, item.chapter, item.verse)}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Highlighted text={item.text} query={trimmed} />
+            </CardContent>
+          </Card>
         )}
       />
     </Screen>

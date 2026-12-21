@@ -1,4 +1,5 @@
 import { Asset } from 'expo-asset';
+import { File } from 'expo-file-system';
 import { getDb } from './db';
 import { VERSIONS } from '../data/versions';
 
@@ -52,8 +53,9 @@ export async function seedBundledVersion(id, onProgress) {
   if (!version) throw new Error(`Unknown version: ${id}`);
   const asset = Asset.fromModule(version.asset);
   await asset.downloadAsync();
-  const response = await fetch(asset.localUri || asset.uri);
-  const books = await response.json();
+  if (!asset.localUri) throw new Error(`Could not access the bundled ${version.abbr} file.`);
+  const contents = await new File(asset.localUri).text();
+  const books = JSON.parse(contents);
   await insertTranslation({ id, abbr: version.abbr, name: version.name, source: 'bundled' }, books, onProgress);
 }
 

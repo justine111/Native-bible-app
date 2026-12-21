@@ -17,6 +17,7 @@ import { getStory } from '../data/stories';
 import { getChapterVerses } from '../db/queries';
 import { useNarration } from '../hooks/useNarration';
 import { useVersionLoader } from '../hooks/useVersionLoader';
+import { getYouVersionChapter } from '../services/youversion';
 import { useSettings } from '../store/settings';
 
 export default function StoryScreen({ navigation, route }) {
@@ -28,13 +29,31 @@ export default function StoryScreen({ navigation, route }) {
   const voiceId = useSettings((s) => s.voiceId);
   const loader = useVersionLoader(version);
   const [passage, setPassage] = useState([]);
+  const [passageLoading, setPassageLoading] = useState(false);
+  const [passageError, setPassageError] = useState(null);
+  const [copyright, setCopyright] = useState(null);
 
   useEffect(() => {
     if (!loader.ready || !story) return undefined;
     let alive = true;
-    getChapterVerses(version, story.book, story.chapter).then((rows) => {
-      if (alive) setPassage(rows.filter((r) => r.verse >= story.verseStart && r.verse <= story.verseEnd));
-    });
+    setPassageLoading(true);
+    setPassageError(null);
+    const loadPassage = version.startsWith('yv:')
+      ? getYouVersionChapter(version.slice(3), story.book, story.chapter)
+      : getChapterVerses(version, story.book, story.chapter).then((verses) => ({ verses, attribution: null }));
+    loadPassage
+      .then(({ verses, attribution }) => {
+        if (alive) {
+          setPassage(verses.filter((r) => r.verse >= story.verseStart && r.verse <= story.verseEnd));
+          setCopyright(attribution);
+        }
+      })
+      .catch((error) => {
+        if (alive) setPassageError(error);
+      })
+      .finally(() => {
+        if (alive) setPassageLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -101,6 +120,14 @@ export default function StoryScreen({ navigation, route }) {
             </BText>
             <ProgressBar value={loader.progress} />
           </View>
+        ) : passageLoading ? (
+          <BText variant="caption" soft>
+            Loading passage...
+          </BText>
+        ) : passageError ? (
+          <BText variant="caption" soft>
+            Could not load passage: {String(passageError.message || passageError)}
+          </BText>
         ) : (
           <View style={{ gap: space.sm }}>
             {passage.map((v, i) => {
@@ -125,6 +152,11 @@ export default function StoryScreen({ navigation, route }) {
                 </BText>
               );
             })}
+            {copyright ? (
+              <BText variant="caption" soft style={{ marginTop: space.md }}>
+                {copyright}
+              </BText>
+            ) : null}
           </View>
         )}
       </ScrollView>

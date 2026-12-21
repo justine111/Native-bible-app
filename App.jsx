@@ -1,15 +1,21 @@
-import React from 'react';
+import './global.css';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Literata_400Regular, Literata_600SemiBold } from '@expo-google-fonts/literata';
+import { Uniwind } from 'uniwind';
 import { ThemeProvider, useTheme } from './src/beui';
 import RootNavigator from './src/navigation/RootNavigator';
 import { useSettings, useSettingsHydrated } from './src/store/settings';
 
 function Shell() {
   const t = useTheme();
+  const themeMode = useSettings((s) => s.themeMode);
+  useEffect(() => {
+    Uniwind.setTheme(themeMode);
+  }, [themeMode]);
   const base = t.mode === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,

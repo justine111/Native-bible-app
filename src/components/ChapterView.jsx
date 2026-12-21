@@ -81,30 +81,37 @@ function ChapterHeading({ book, chapter, versionAbbr, count }) {
   );
 }
 
-function ChapterFooter({ book, chapter, onGo }) {
+function ChapterFooter({ book, chapter, onGo, copyright }) {
   const prev = stepChapter(book, chapter, -1);
   const next = stepChapter(book, chapter, 1);
   const label = (p) => `${getBook(p.book).abbr} ${p.chapter}`;
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        padding: space.lg,
-        paddingBottom: space.xxl,
-        gap: space.md,
-      }}
-    >
-      {prev ? (
-        <Button variant="soft" icon="chevron-back" label={label(prev)} onPress={() => onGo(prev)} />
-      ) : (
-        <View />
-      )}
-      {next ? (
-        <Button variant="soft" icon="chevron-forward" label={label(next)} onPress={() => onGo(next)} />
-      ) : (
-        <View />
-      )}
+    <View>
+      {copyright ? (
+        <BText variant="caption" soft style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
+          {copyright}
+        </BText>
+      ) : null}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          padding: space.lg,
+          paddingBottom: space.xxl,
+          gap: space.md,
+        }}
+      >
+        {prev ? (
+          <Button variant="soft" icon="chevron-back" label={label(prev)} onPress={() => onGo(prev)} />
+        ) : (
+          <View />
+        )}
+        {next ? (
+          <Button variant="soft" icon="chevron-forward" label={label(next)} onPress={() => onGo(next)} />
+        ) : (
+          <View />
+        )}
+      </View>
     </View>
   );
 }
@@ -113,6 +120,7 @@ export default function ChapterView({
   book,
   chapter,
   versionAbbr,
+  copyright,
   verses,
   highlights,
   bookmarks,
@@ -170,7 +178,7 @@ export default function ChapterView({
       ListHeaderComponent={
         <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} />
       }
-      ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} />}
+      ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} copyright={copyright} />}
       onScrollToIndexFailed={(info) => {
         setTimeout(() => scrollTo(Math.min(info.index, verses.length - 1)), 120);
       }}
