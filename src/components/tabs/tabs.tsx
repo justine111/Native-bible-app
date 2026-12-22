@@ -91,7 +91,7 @@ function fadeStyle(color: string, toward: "left" | "right") {
 
 const surfaces: Record<TabsVariant, string> = {
   pill: "rounded-full bg-surface",
-  segment: "rounded-full",
+  segment: "rounded-full bg-background",
   underline: "",
 };
 const lists: Record<TabsVariant, string> = {
@@ -104,7 +104,7 @@ const lists: Record<TabsVariant, string> = {
 // out where tabs will settle while their icons are still opening.
 const listGaps: Record<TabsVariant, number> = {
   pill: 4,
-  segment: 0,
+  segment: 8,
   underline: 4,
 };
 const triggers: Record<TabsVariant, string> = {
@@ -540,6 +540,8 @@ export function TabsTrigger({
   const selected = current === value;
   const underline = variant === "underline";
   const labelClass = underline && selected ? "text-foreground" : "text-muted";
+  const inactiveClass =
+    variant === "segment" && !selected ? "bg-surface" : "";
   const { color: labelColor } = useResolveClassNames(labelClass);
   const { color: onPrimary } = useResolveClassNames("text-on-primary");
 
@@ -634,7 +636,7 @@ export function TabsTrigger({
       }}
       aria-selected={selected}
       disabled={disabled}
-      className={`shrink-0 items-center justify-center ${triggers[variant]} ${disabled ? "opacity-50" : ""} ${className}`}
+      className={`shrink-0 items-center justify-center ${triggers[variant]} ${inactiveClass} ${disabled ? "opacity-50" : ""} ${className}`}
       style={indicator.stretch ? styles.stretchedTrigger : undefined}
       onLayout={(event) => {
         const next = event.nativeEvent.layout;

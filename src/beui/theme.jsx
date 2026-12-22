@@ -4,17 +4,19 @@ import { useColorScheme } from "react-native";
 // beUI tokens. Lapis blue on cool slate. Scripture is set in Literata, the UI in the system sans.
 const light = {
   mode: "light",
-  bg: "#F1F3F2",
+  bg: "#FFFFFF",
   surface: "#FFFFFF",
   surfaceAlt: "#E7EBEA",
   ink: "#14202B",
-  inkSoft: "#566472",
+  inkSoft: "#000000",
   line: "#D3DAD8",
-  accent: "#274C9E",
+  accent: "#021A54",
   accentSoft: "#DCE5F6",
+  cardGradient: "linear-gradient(135deg, #FFFFFF 0%, #FFFFFF 100%)",
   onAccent: "#FFFFFF",
   danger: "#B3402F",
   scrim: "rgba(10,16,22,0.45)",
+  cardTitle: "#021A54",
 };
 
 const dark = {
@@ -27,9 +29,11 @@ const dark = {
   line: "#2A343D",
   accent: "#8DB0FF",
   accentSoft: "#1E2D4B",
+  cardGradient: "linear-gradient(135deg, #1F2830 0%, #1E2D4B 100%)",
   onAccent: "#0E1318",
   danger: "#F08A78",
   scrim: "rgba(0,0,0,0.6)",
+  cardTitle: "#FFFFFF",
 };
 
 export const HIGHLIGHTS = [

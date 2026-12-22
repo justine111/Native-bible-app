@@ -86,6 +86,46 @@ export const STORY_VIDEOS = {
   'new-creation': 'https://bibleproject.com/videos/revelation-12-22/',
 };
 
+const STORY_VIDEO_THUMBNAILS = {
+  '1-corinthians': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/1-corinthians/tr:q-65,w-600/1-corinthians_16.9.jpg',
+  '1-samuel': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/samuel/tr:q-65,w-600/samuel_16.9.jpg',
+  '2-samuel': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/2-samuel/tr:q-65,w-600/2-samuel_16.9.jpg',
+  'acts-1-12': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/acts/tr:q-65,w-600/acts_16.9.jpg',
+  'acts-13-28': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/acts-13-28/tr:q-65,w-600/acts-13-28_16.9.jpg',
+  daniel: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/daniel/tr:q-65,w-600/daniel_16.9.jpg',
+  ephesians: 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/ephesians/tr:q-65,w-600/ephesians_16.9.jpg',
+  esther: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/esther/tr:q-65,w-600/esther_16.9.jpg',
+  'exodus-1-18': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/exodus-1-18/tr:q-65,w-600/exodus-1-18_16.9.jpg',
+  'exodus-19-40': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/exodus-19-40/tr:q-65,w-600/exodus-19-40_16.9.jpg',
+  'ezra-nehemiah': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/ezra-nehemiah/tr:q-65,w-600/ezra-nehemiah_16.9.jpg',
+  'genesis-1': 'https://ik.imagekit.io/bpweb1/web/media/video-images/creation-series/genesis-1/tr:q-65,w-600/genesis-1_16.9.jpg',
+  'genesis-1-11': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/genesis-1-11/tr:q-65,w-600/genesis-1-11_16.9.jpg',
+  'genesis-12-50': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/genesis-12-50/tr:q-65,w-600/genesis-12-50_16.9.jpg',
+  'gospel-luke-5': 'https://ik.imagekit.io/bpweb1/web/media/video-images/luke-acts/the-resurrection-of-jesus/tr:q-65,w-600/resurrection-of-jesus_16.9.jpg',
+  'isaiah-40-66': 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/isaiah-40-66/tr:q-65,w-600/isaiah-40-66_16.9.jpg',
+  job: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/job/tr:q-65,w-600/job_16.9.jpg',
+  'john-1-12': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/john-1-12/tr:q-65,w-600/john-1-12_16.9.jpg',
+  'john-13-21': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/john/tr:q-65,w-600/john_16.9.jpg',
+  jonah: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/jonah/tr:q-65,w-600/jonah_16.9.jpg',
+  joshua: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/joshua/tr:q-65,w-600/joshua_16.9.jpg',
+  judges: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/judges/tr:q-65,w-600/judges_16.9.jpg',
+  kings: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/kings/tr:q-65,w-600/kings_16.9.jpg',
+  'luke-10-24': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/luke/tr:q-65,w-600/luke_16.9.jpg',
+  'luke-1-9': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/luke-1-9/tr:q-65,w-600/luke-1-9_16.9.jpg',
+  mark: 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/mark/tr:q-65,w-600/mark_16.9.jpg',
+  'matthew-1-13': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/matthew-1-13/tr:q-65,w-600/matthew-1-13_16.9.jpg',
+  'matthew-14-28': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/matthew/tr:q-65,w-600/matthew_16.9.jpg',
+  psalms: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/psalms/tr:q-65,w-600/psalms_16.9.jpg',
+  'revelation-12-22': 'https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/revelation/tr:q-65,w-600/revelation_16.9.jpg',
+  ruth: 'https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/ruth/tr:q-65,w-600/ruth_16.9.jpg',
+};
+
+export const getStoryVideoThumbnail = (storyId) => {
+  const videoUrl = STORY_VIDEOS[storyId];
+  const match = videoUrl?.match(/\/videos\/([^/]+)\/?$/);
+  return match ? STORY_VIDEO_THUMBNAILS[match[1]] || null : null;
+};
+
 export const STORIES = [
   { id: "creation", title: "The creation", book: 1, chapter: 1, verseStart: 1, verseEnd: 31, summary: "God speaks the world into being in six days." },
   { id: "eden", title: "The garden of Eden", book: 1, chapter: 2, verseStart: 4, verseEnd: 25, summary: "The first man and woman are placed in the garden." },
