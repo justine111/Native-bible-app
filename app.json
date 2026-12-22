@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/img/versea.png",
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -13,14 +14,27 @@
       "bundleIdentifier": "com.example.bibleapp"
     },
     "android": {
-      "package": "com.example.bibleapp"
+      "package": "com.example.bibleapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/img/versea.png",
+        "backgroundColor": "#020B36"
+      }
     },
     "plugins": [
       "expo-sqlite",
       "expo-status-bar",
       "expo-font",
       "expo-asset",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/img/versea.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#020B36"
+        }
+      ]
     ]
   }
 }
