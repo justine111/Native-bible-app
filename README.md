@@ -1,7 +1,7 @@
 # Bible (Expo, JSX)
 
-Bible app: complete Old and New Testament, several versions, audio narration for
-every chapter, a video for each Bible story, notes, highlights and bookmarks.
+Bible app: offline Bible reading, stories, notes, highlights, bookmarks, study
+tools, local reminders, verse image sharing, and a projector view.
 
 ## Run it
 
@@ -9,7 +9,8 @@ every chapter, a video for each Bible story, notes, highlights and bookmarks.
 npm install
 npx expo install expo react react-native
 npx expo install expo-sqlite expo-asset expo-speech expo-font expo-document-picker \
-  expo-file-system expo-clipboard expo-linking expo-video react-native-webview react-native-screens \
+  expo-file-system expo-clipboard expo-linking expo-video expo-notifications expo-sharing \
+  react-native-view-shot expo-keep-awake react-native-webview react-native-screens \
   react-native-safe-area-context @react-native-async-storage/async-storage \
   @expo-google-fonts/literata @expo/vector-icons
 npm install zustand @react-navigation/native @react-navigation/native-stack \
@@ -21,7 +22,7 @@ npx expo start
 
 ## Versions
 
-Bundled (public domain, work fully offline): KJV, BSB (Berean Standard Bible), ASV.
+Bundled for offline reading: KJV, BSB (Berean Standard Bible), ASV.
 The first one is loaded into SQLite on first launch; the others load the first time you pick them.
 
 NIV, ESV, NLT and NASB are copyrighted and cannot be bundled. If you hold a licence, use
@@ -29,17 +30,26 @@ Settings > Import a version and pick a JSON file shaped like this:
 
 ```json
 { "id": "esv", "name": "English Standard Version", "abbr": "ESV",
+  "language": "en", "attribution": "Required copyright or license notice",
   "books": [ [ ["Gen 1:1 text", "Gen 1:2 text"], ["Gen 2:1 text"] ], "...65 more books" ] }
 ```
 
 `books` is 66 arrays (Genesis to Revelation), each an array of chapters, each an array of verse strings.
+`language` is an optional language tag (for example `tl` or `ceb`) used when selecting a device narration voice.
+`attribution` is required; use the notice required by the license or `Public domain` where appropriate.
+Settings > Import a version also accepts `TagAngBiblia.json` and `CebPinadayag.json`, converting their
+book/chapter/verse object structure for local SQLite storage. These source files do not include license
+metadata; the app records that provenance is unknown and reminds you to verify permission. The texts remain
+on the user's device and are not bundled with the app. No Waray or Ilocano text is bundled.
 
-YouVersion versions are available online when the app's key has access. Copy `.env.example`
-to `.env.local` and set `EXPO_PUBLIC_YOUVERSION_APP_KEY` to your App Key. YouVersion requires
-this key in the client bundle. The app lists available English and Tagalog versions; only
-versions returned for the key can be selected. Chapters load when read and responses are
-reused only according to their `Cache-Control` headers. The app does not download YouVersion
-Bibles in bulk or store their text permanently. Copyright notices come from version metadata.
+Online content is off by default. Enable Settings > Privacy > Allow online content to use
+YouVersion and external story media. YouVersion versions are available when the app's key has
+access. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_YOUVERSION_APP_KEY` to your App
+Key. YouVersion requires this key in the client bundle. The app lists available English and
+Tagalog versions; only versions returned for the key can be selected. Chapters load when read
+and responses are reused only according to their `Cache-Control` headers. The app does not
+download YouVersion Bibles in bulk or store their text permanently. Copyright notices come from
+version metadata.
 
 ## Story videos
 
@@ -50,4 +60,26 @@ Accepts a YouTube link, a YouTube ID, or a direct .mp4 URL.
 
 Uses the device text-to-speech voices (expo-speech). Narration works offline for bundled
 versions; YouVersion passages need an internet connection. Pick a voice and speed in
-Settings. Narration stops when the app is backgrounded, which is a limit of expo-speech.
+Settings. Narration can continue through chapters, follows the active verse, and has a sleep timer.
+The Book picker can play a whole book from its first chapter. Narration stops when the app is
+backgrounded, which is a limit of expo-speech.
+
+## Study, sharing, and privacy
+
+The Study tab includes local spaced-repetition verse review, a catch-up Bible reading plan,
+and topic searches against the selected local version. Daily reminders are local notifications.
+Verse cards are rendered on-device before sharing. Notes, highlights, bookmarks, memory progress,
+and plan progress can be exported from Settings as Markdown or JSON.
+
+Cross-references can be imported from JSON with a `references` array. Each entry has `from` and
+`to` objects containing numeric `book`, `chapter`, and `verse` values, plus an optional `note`.
+Include a top-level `attribution` string identifying the dataset and license; it is retained with
+the imported references. No cross-reference dataset is bundled.
+
+Story mode includes a passage-order timeline, a story quiz, and an approximate regional context
+map. The current story data has no historical dates or precise locations; the map is explicitly
+schematic. Projector mode keeps a high-contrast verse view awake for phone screen mirroring; it
+does not provide a second-device network receiver.
+
+No account or in-app analytics are used. Online content is off by default; enabling it contacts
+YouVersion and story-media providers. Personal study data remains local unless exported.

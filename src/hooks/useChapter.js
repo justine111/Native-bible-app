@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   getChapterBookmarks,
   getChapterHighlights,
+  getMemorizedVerses,
   getChapterNoteVerses,
   getChapterVerses,
+  getTranslationAttribution,
 } from '../db/queries';
 import { getYouVersionChapter } from '../services/youversion';
 
@@ -15,6 +17,7 @@ export function useChapter(version, book, chapter, enabled = true) {
     verses: [],
     highlights: {},
     bookmarks: new Set(),
+    memorizedVerses: new Set(),
     noteVerses: new Set(),
     attribution: null,
     error: null,
@@ -22,19 +25,22 @@ export function useChapter(version, book, chapter, enabled = true) {
   const remoteId = version.startsWith('yv:') ? version.slice(3) : null;
 
   const load = useCallback(async () => {
-    const [chapterData, highlights, bookmarks, noteVerses] = await Promise.all([
+    const [chapterData, highlights, bookmarks, memorizedVerses, noteVerses, localAttribution] = await Promise.all([
       remoteId ? getYouVersionChapter(remoteId, book, chapter) : getChapterVerses(version, book, chapter),
       getChapterHighlights(book, chapter),
       getChapterBookmarks(book, chapter),
+      getMemorizedVerses(book, chapter),
       getChapterNoteVerses(book, chapter),
+      remoteId ? Promise.resolve('') : getTranslationAttribution(version),
     ]);
     return {
       key,
       verses: remoteId ? chapterData.verses : chapterData,
       highlights,
       bookmarks,
+      memorizedVerses,
       noteVerses,
-      attribution: remoteId ? chapterData.attribution : null,
+      attribution: remoteId ? chapterData.attribution : localAttribution || null,
       error: null,
     };
   }, [version, book, chapter, key, remoteId]);
@@ -53,6 +59,7 @@ export function useChapter(version, book, chapter, enabled = true) {
             verses: [],
             highlights: {},
             bookmarks: new Set(),
+            memorizedVerses: new Set(),
             noteVerses: new Set(),
             attribution: null,
             error,
@@ -74,6 +81,7 @@ export function useChapter(version, book, chapter, enabled = true) {
         verses: [],
         highlights: {},
         bookmarks: new Set(),
+        memorizedVerses: new Set(),
         noteVerses: new Set(),
         attribution: null,
         error,
@@ -87,6 +95,7 @@ export function useChapter(version, book, chapter, enabled = true) {
     verses: current ? data.verses : [],
     highlights: current ? data.highlights : {},
     bookmarks: current ? data.bookmarks : new Set(),
+    memorizedVerses: current ? data.memorizedVerses : new Set(),
     noteVerses: current ? data.noteVerses : new Set(),
     attribution: current ? data.attribution : null,
     error: current ? data.error : null,

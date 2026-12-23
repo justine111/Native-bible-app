@@ -17,7 +17,7 @@
       "package": "com.example.bibleapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/img/versea.png",
-        "backgroundColor": "#020B36"
+        "backgroundColor": "#071B53"
       }
     },
     "plugins": [
@@ -26,15 +26,17 @@
       "expo-font",
       "expo-asset",
       "expo-video",
+      "expo-notifications",
       [
         "expo-splash-screen",
         {
           "image": "./assets/img/versea.png",
           "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#020B36"
+          "backgroundColor": "#071B53"
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

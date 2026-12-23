@@ -1,10 +1,10 @@
 import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BText, Button, fonts, highlightFill, radius, space, useTheme } from '../beui';
+import { BText, Button, fonts, highlightFill, space, useTheme } from '../beui';
 import { getBook, stepChapter } from '../data/books';
 
-const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, scale, onPress }) {
+const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, memorized, scale, onPress }) {
   const t = useTheme();
   const size = 18 * scale;
   const background = fill !== 'transparent' ? fill : current ? t.accentSoft : 'transparent';
@@ -48,6 +48,7 @@ const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, sc
       <View style={{ width: 20, alignItems: 'center', gap: 4, paddingTop: 6 }}>
         {bookmarked ? <Ionicons name="bookmark" size={14} color={t.accent} /> : null}
         {hasNote ? <Ionicons name="document-text" size={14} color={t.inkSoft} /> : null}
+        {memorized ? <Ionicons name="school" size={14} color={t.accent} /> : null}
       </View>
     </Pressable>
   );
@@ -57,25 +58,31 @@ function ChapterHeading({ book, chapter, versionAbbr, count }) {
   const t = useTheme();
   const b = getBook(book);
   return (
-    <View style={{ paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.lg }}>
-      <BText variant="label" soft>
-        {b.name}
-      </BText>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md }}>
+    <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <View style={{ width: 22, height: 2, borderRadius: 1, backgroundColor: t.accentWarm }} />
+        <BText variant="caption" soft style={{ letterSpacing: 1.2, textTransform: 'uppercase' }}>
+          {b.name}
+        </BText>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md, marginTop: space.xs }}>
         <Text
           style={{
             color: t.accent,
             fontFamily: fonts.scriptureBold,
-            fontSize: 72,
-            lineHeight: 78,
-            letterSpacing: -2,
+            fontSize: 64,
+            lineHeight: 70,
+            letterSpacing: -1.5,
           }}
         >
           {chapter}
         </Text>
-        <BText variant="caption" soft style={{ paddingBottom: 12 }}>
-          {versionAbbr} {'\u2022'} {count} verses
-        </BText>
+        <View style={{ paddingBottom: 10, gap: 2 }}>
+          <BText variant="label" accent>CHAPTER</BText>
+          <BText variant="caption" soft>
+            {versionAbbr} {'\u2022'} {count} verses
+          </BText>
+        </View>
       </View>
     </View>
   );
@@ -124,6 +131,7 @@ export default function ChapterView({
   verses,
   highlights,
   bookmarks,
+  memorizedVerses,
   noteVerses,
   fontScale,
   currentIndex,
@@ -160,12 +168,13 @@ export default function ChapterView({
         fill={highlightFill(highlights[item.verse], t.mode)}
         current={currentIndex === index}
         bookmarked={bookmarks.has(item.verse)}
+        memorized={memorizedVerses.has(item.verse)}
         hasNote={noteVerses.has(item.verse)}
         scale={fontScale}
         onPress={onVersePress}
       />
     ),
-    [highlights, bookmarks, noteVerses, currentIndex, fontScale, onVersePress, t.mode]
+    [highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, onVersePress, t.mode]
   );
 
   return (
@@ -174,7 +183,7 @@ export default function ChapterView({
       data={verses}
       keyExtractor={(v) => String(v.verse)}
       renderItem={renderItem}
-      extraData={[highlights, bookmarks, noteVerses, currentIndex, fontScale, t.mode]}
+      extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, t.mode]}
       ListHeaderComponent={
         <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} />
       }
@@ -184,7 +193,11 @@ export default function ChapterView({
       }}
       initialNumToRender={20}
       windowSize={9}
-      style={{ flex: 1 }}
+      showsVerticalScrollIndicator={false}
+      style={{
+        flex: 1,
+        backgroundColor: t.surface,
+      }}
     />
   );
 }

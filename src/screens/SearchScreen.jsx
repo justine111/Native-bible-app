@@ -43,10 +43,10 @@ function Highlighted({ text, query }) {
   );
 }
 
-export default function SearchScreen({ navigation }) {
+export default function SearchScreen({ navigation, route }) {
   const version = useSettings((s) => s.version);
   const loader = useVersionLoader(version);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(route.params?.query || '');
   const [scope, setScope] = useState('all');
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -54,6 +54,10 @@ export default function SearchScreen({ navigation }) {
 
   const jump = parseReference(query);
   const trimmed = query.trim();
+
+  useEffect(() => {
+    if (route.params?.query) setQuery(route.params.query);
+  }, [route.params?.query]);
 
   useEffect(() => {
     if (onlineVersion || !loader.ready || trimmed.length < 3) {
@@ -77,7 +81,7 @@ export default function SearchScreen({ navigation }) {
   }, [trimmed, scope, version, loader.ready, onlineVersion]);
 
   const open = (book, chapter, verse) =>
-    navigation.navigate('Tabs', { screen: 'Read', params: { book, chapter, verse } });
+    navigation.navigate('Tabs', { screen: 'Bible', params: { book, chapter, verse } });
 
   return (
     <Screen>

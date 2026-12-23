@@ -3,6 +3,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   BText,
+  Button,
   IconButton,
   Row,
   Screen,
@@ -27,6 +28,18 @@ export default function BookPickerScreen({ navigation }) {
     setPosition(book, chapter);
     navigation.goBack();
   };
+  const listenToBook = () => {
+    navigation.navigate('Tabs', {
+      screen: 'Bible',
+      params: {
+        book: picked.id,
+        chapter: 1,
+        verse: 1,
+        autoplay: true,
+        playBook: true,
+      },
+    });
+  };
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', padding: space.sm, paddingHorizontal: space.lg, gap: space.sm }}>
@@ -46,6 +59,9 @@ export default function BookPickerScreen({ navigation }) {
     return (
       <Screen>
         {header}
+        <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+          <Button icon="headset" label="Listen to whole book" onPress={listenToBook} />
+        </View>
         <FlatList
           key="chapters"
           data={chapters}

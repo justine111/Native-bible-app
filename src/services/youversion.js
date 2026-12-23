@@ -1,5 +1,6 @@
 import { BOOKS } from '../data/books';
 import { VERSIONS } from '../data/versions';
+import { useSettings } from '../store/settings';
 
 const API_BASE = 'https://api.youversion.com/v1';
 const responseCache = new Map();
@@ -177,6 +178,9 @@ export function parseYouVersionVerseHtml(html) {
 }
 
 export async function getYouVersionChapter(remoteId, book, chapter) {
+  if (!useSettings.getState().allowOnlineContent) {
+    throw new Error('Enable online content in Settings to read YouVersion chapters.');
+  }
   const bibleId = Number(remoteId);
   const bookInfo = BOOKS[book - 1];
   if (!Number.isInteger(bibleId) || !bookInfo || !Number.isInteger(chapter) || chapter < 1) {

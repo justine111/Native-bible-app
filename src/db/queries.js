@@ -8,6 +8,12 @@ export async function getChapterVerses(tr, book, chapter) {
   );
 }
 
+export async function getTranslationAttribution(tr) {
+  const db = await getDb();
+  const row = await db.getFirstAsync('SELECT attribution FROM translations WHERE id = ?', [tr]);
+  return row ? row.attribution : '';
+}
+
 export async function getVerseText(tr, book, chapter, verse) {
   const db = await getDb();
   const row = await db.getFirstAsync(
@@ -144,4 +150,156 @@ export async function setStoryVideo(storyId, source) {
   const db = await getDb();
   if (!source) await db.runAsync('DELETE FROM story_videos WHERE story_id = ?', [storyId]);
   else await db.runAsync('INSERT OR REPLACE INTO story_videos (story_id, source) VALUES (?, ?)', [storyId, source]);
+}
+
+// ---- verse memorization ----
+export async function getMemorizedVerses(book, chapter) {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    'SELECT verse FROM memorized_verses WHERE book = ? AND chapter = ?',
+    [book, chapter]
+  );
+  return new Set(rows.map((row) => row.verse));
+}
+
+export async function toggleMemorizedVerse(book, chapter, verse) {
+  const db = await getDb();
+  const existing = await db.getFirstAsync(
+    'SELECT verse FROM memorized_verses WHERE book = ? AND chapter = ? AND verse = ?',
+    [book, chapter, verse]
+  );
+  if (existing) {
+    await db.runAsync(
+      'DELETE FROM memorized_verses WHERE book = ? AND chapter = ? AND verse = ?',
+      [book, chapter, verse]
+    );
+    return false;
+  }
+  const now = Date.now();
+  await db.runAsync(
+    'INSERT INTO memorized_verses (book, chapter, verse, next_review_at, created_at) VALUES (?, ?, ?, ?, ?)',
+    [book, chapter, verse, now, now]
+  );
+  return true;
+}
+
+export async function listDueMemorizedVerses(tr, now = Date.now()) {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT m.book, m.chapter, m.verse, m.next_review_at, m.interval_days, m.repetitions, v.text
+     FROM memorized_verses m
+     LEFT JOIN verses v
+       ON v.tr = ? AND v.book = m.book AND v.chapter = m.chapter AND v.verse = m.verse
+     WHERE m.next_review_at <= ?
+     ORDER BY m.next_review_at, m.created_at`,
+    [tr, now]
+  );
+}
+
+export async function listMemorizedVerses(tr) {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT m.book, m.chapter, m.verse, m.next_review_at, m.interval_days, m.repetitions, v.text
+     FROM memorized_verses m
+     LEFT JOIN verses v
+       ON v.tr = ? AND v.book = m.book AND v.chapter = m.chapter AND v.verse = m.verse
+     ORDER BY m.next_review_at, m.created_at`,
+    [tr]
+  );
+}
+
+export async function recordMemoryReview(book, chapter, verse, recalled) {
+  const db = await getDb();
+  const row = await db.getFirstAsync(
+    'SELECT interval_days, repetitions FROM memorized_verses WHERE book = ? AND chapter = ? AND verse = ?',
+    [book, chapter, verse]
+  );
+  if (!row) throw new Error('Memory verse was removed before its review could be saved.');
+  const intervalDays = recalled
+    ? row.repetitions === 0
+      ? 1
+      : row.repetitions === 1
+        ? 3
+        : Math.min(180, Math.round(row.interval_days * 2.2))
+    : 0;
+  const repetitions = recalled ? row.repetitions + 1 : 0;
+  const nextReviewAt = Date.now() + (recalled ? intervalDays : 1) * 24 * 60 * 60 * 1000;
+  await db.runAsync(
+    'UPDATE memorized_verses SET next_review_at = ?, interval_days = ?, repetitions = ? WHERE book = ? AND chapter = ? AND verse = ?',
+    [nextReviewAt, intervalDays, repetitions, book, chapter, verse]
+  );
+}
+
+export async function getReadingPlanState() {
+  const db = await getDb();
+  return db.getFirstAsync('SELECT duration_days, started_at FROM reading_plan_state WHERE id = 1');
+}
+
+export async function startReadingPlan(durationDays) {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM reading_plan_done');
+    await db.runAsync(
+      'INSERT OR REPLACE INTO reading_plan_state (id, duration_days, started_at) VALUES (1, ?, ?)',
+      [durationDays, Date.now()]
+    );
+  });
+}
+
+export async function listCompletedPlanChapters() {
+  const db = await getDb();
+  return db.getAllAsync('SELECT book, chapter FROM reading_plan_done');
+}
+
+export async function setPlanChapterCompleted(book, chapter, completed) {
+  const db = await getDb();
+  if (completed) {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO reading_plan_done (book, chapter, completed_at) VALUES (?, ?, ?)',
+      [book, chapter, Date.now()]
+    );
+  } else {
+    await db.runAsync(
+      'DELETE FROM reading_plan_done WHERE book = ? AND chapter = ?',
+      [book, chapter]
+    );
+  }
+}
+
+export async function getUserBackupData() {
+  const db = await getDb();
+  const [notes, bookmarks, highlights, memorizedVerses, plan, completedPlanChapters, crossReferences, storyVideos] = await Promise.all([
+    db.getAllAsync('SELECT * FROM notes ORDER BY updated_at DESC'),
+    db.getAllAsync('SELECT * FROM bookmarks ORDER BY created_at DESC'),
+    db.getAllAsync('SELECT * FROM highlights ORDER BY book, chapter, verse'),
+    db.getAllAsync('SELECT * FROM memorized_verses ORDER BY book, chapter, verse'),
+    getReadingPlanState(),
+    listCompletedPlanChapters(),
+    db.getAllAsync('SELECT * FROM cross_references ORDER BY source_book, source_chapter, source_verse'),
+    db.getAllAsync('SELECT story_id, source FROM story_videos ORDER BY story_id'),
+  ]);
+  return {
+    exportedAt: new Date().toISOString(),
+    notes,
+    bookmarks,
+    highlights,
+    memorizedVerses,
+    plan,
+    completedPlanChapters,
+    crossReferences,
+    storyVideos,
+  };
+}
+
+export async function getVerseCrossReferences(book, chapter, verse, tr) {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT r.target_book AS book, r.target_chapter AS chapter, r.target_verse AS verse, r.note, r.attribution, v.text
+     FROM cross_references r
+     LEFT JOIN verses v
+       ON v.tr = ? AND v.book = r.target_book AND v.chapter = r.target_chapter AND v.verse = r.target_verse
+     WHERE r.source_book = ? AND r.source_chapter = ? AND r.source_verse = ?
+     ORDER BY r.target_book, r.target_chapter, r.target_verse`,
+    [tr, book, chapter, verse]
+  );
 }

@@ -13,7 +13,10 @@ export const useSettings = create(
       themeMode: 'system', // 'system' | 'light' | 'dark'
       speechRate: 0.95,
       voiceId: null,
+      voiceLanguage: null,
       autoAdvance: true, // keep narrating into the next chapter
+      readingReminder: { enabled: false, hour: 8, minute: 0 },
+      allowOnlineContent: false,
 
       setVersion: (version) => set({ version }),
       setPosition: (book, chapter) => set({ position: { book, chapter } }),
@@ -21,7 +24,10 @@ export const useSettings = create(
       setThemeMode: (themeMode) => set({ themeMode }),
       setSpeechRate: (speechRate) => set({ speechRate }),
       setVoiceId: (voiceId) => set({ voiceId }),
+      setVoiceLanguage: (voiceLanguage) => set({ voiceLanguage }),
       setAutoAdvance: (autoAdvance) => set({ autoAdvance }),
+      setReadingReminder: (readingReminder) => set({ readingReminder }),
+      setAllowOnlineContent: (allowOnlineContent) => set({ allowOnlineContent }),
     }),
     {
       name: 'bible-settings-v1',

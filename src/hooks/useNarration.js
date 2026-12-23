@@ -6,17 +6,17 @@ import * as Speech from 'expo-speech';
 // from any verse. Works for every chapter in every version, offline.
 //
 // verses: [{ verse, text }]   title: spoken first when starting from the top
-export function useNarration({ verses, title, rate = 1, voiceId, onFinished }) {
+export function useNarration({ verses, title, rate = 1, voiceId, voiceLanguage, onFinished }) {
   const [status, setStatus] = useState('idle'); // 'idle' | 'playing' | 'paused'
   const [index, setIndex] = useState(null); // index into verses; -1 while the title is read
   const runRef = useRef(0);
   const indexRef = useRef(0);
   const live = useRef({});
-  live.current = { verses, title, rate, voiceId, onFinished };
+  live.current = { verses, title, rate, voiceId, voiceLanguage, onFinished };
 
   const speakOptions = () => {
-    const { rate: r, voiceId: v } = live.current;
-    const opts = { language: 'en-US', rate: r };
+    const { rate: r, voiceId: v, voiceLanguage: language } = live.current;
+    const opts = { language: language || 'en-US', rate: r };
     if (v) opts.voice = v;
     return opts;
   };

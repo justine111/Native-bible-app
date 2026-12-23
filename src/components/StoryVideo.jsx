@@ -5,6 +5,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { BText, Button, Field, Sheet, Surface, radius, space, useTheme } from '../beui';
 import { STORY_VIDEOS } from '../data/stories';
 import { getStoryVideo, setStoryVideo } from '../db/queries';
+import { useSettings } from '../store/settings';
 import { parseVideoSource } from '../utils/video';
 
 function FilePlayer({ url }) {
@@ -73,13 +74,14 @@ function BibleProjectPlayer({ url }) {
   return <FilePlayer url={videoUrl} />;
 }
 
-export default function StoryVideo({ story }) {
+export default function StoryVideo({ story, navigation }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const [override, setOverride] = useState(undefined); // undefined = still loading
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const allowOnlineContent = useSettings((state) => state.allowOnlineContent);
 
   useEffect(() => {
     let alive = true;
@@ -91,7 +93,13 @@ export default function StoryVideo({ story }) {
   }, [story.id]);
 
   const source = override || STORY_VIDEOS[story.id] || null;
-  const parsed = parseVideoSource(source);
+  const parsedSource = parseVideoSource(source);
+  const isRemote =
+    (typeof source === 'string' && /^https?:\/\//i.test(source)) ||
+    parsedSource?.type === 'youtube' ||
+    parsedSource?.type === 'bibleproject';
+  const blockedByPrivacy = isRemote && !allowOnlineContent;
+  const parsed = blockedByPrivacy ? null : parsedSource;
   const playerWidth = width - space.lg * 2;
 
   const findOnBibleProject = useCallback(() => {
@@ -122,7 +130,20 @@ export default function StoryVideo({ story }) {
 
   return (
     <View>
-      {parsed ? (
+      {blockedByPrivacy ? (
+        <Surface style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xl }}>
+          <BText variant="heading">Online video is off</BText>
+          <BText variant="caption" soft style={{ textAlign: 'center' }}>
+            Turn on online content in Settings to load third-party story videos.
+          </BText>
+          <Button
+            small
+            variant="soft"
+            label="Open Settings"
+            onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
+          />
+        </Surface>
+      ) : parsed ? (
         <View style={{ borderRadius: radius.md, overflow: 'hidden' }}>
           {parsed.type === 'youtube' ? (
             <YoutubePlayer height={Math.round((playerWidth * 9) / 16)} width={playerWidth} videoId={parsed.id} />
@@ -139,7 +160,16 @@ export default function StoryVideo({ story }) {
             Find one on BibleProject, then paste its link or iframe code here to watch it inside the app.
           </BText>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button small variant="soft" icon="play" label="Find a video" onPress={findOnBibleProject} />
+            {allowOnlineContent ? (
+              <Button small variant="soft" icon="play" label="Find a video" onPress={findOnBibleProject} />
+            ) : (
+              <Button
+                small
+                variant="soft"
+                label="Open Settings"
+                onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
+              />
+            )}
             <Button small icon="link" label="Add link" onPress={openEditor} />
           </View>
         </Surface>

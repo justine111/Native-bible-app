@@ -1,9 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, View } from 'react-native';
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import * as Speech from 'expo-speech';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Platform, ScrollView, Switch, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { File } from "expo-file-system";
+import * as Speech from "expo-speech";
+import { Ionicons } from "@expo/vector-icons";
+import { shareUserBackup } from "../services/backup";
+import {
+  cancelReadingReminder,
+  scheduleReadingReminder,
+} from "../services/reminders";
 import {
   BText,
   Button,
@@ -21,16 +26,21 @@ import {
   TabsTrigger,
   space,
   useTheme,
-} from '../beui';
-import { importTranslation, removeTranslation } from '../db/seed';
-import { useVersions } from '../hooks/useVersions';
-import { useSettings } from '../store/settings';
+} from "../beui";
+import {
+  importCrossReferenceData,
+  importTranslation,
+  prepareTranslationImport,
+  removeTranslation,
+} from "../db/seed";
+import { useVersions } from "../hooks/useVersions";
+import { useSettings } from "../store/settings";
 
 const RATES = [
-  [0.75, 'Slow'],
-  [0.95, 'Normal'],
-  [1.15, 'Brisk'],
-  [1.35, 'Fast'],
+  [0.75, "Slow"],
+  [0.95, "Normal"],
+  [1.15, "Brisk"],
+  [1.35, "Fast"],
 ];
 
 function Section({ title, children }) {
@@ -44,6 +54,13 @@ function Section({ title, children }) {
   );
 }
 
+const pickJsonDocument = () =>
+  DocumentPicker.getDocumentAsync({
+    type: "application/json",
+    // Android's SAF URI is readable directly; its cache copy can fail Expo's path permission check.
+    copyToCacheDirectory: Platform.OS !== "android",
+  });
+
 export default function SettingsScreen() {
   const t = useTheme();
   const s = useSettings();
@@ -56,63 +73,132 @@ export default function SettingsScreen() {
     Speech.getAvailableVoicesAsync()
       .then((all) =>
         setVoices(
-          all
-            .filter((v) => (v.language || '').toLowerCase().startsWith('en'))
-            .sort((a, b) => a.name.localeCompare(b.name))
-        )
+          all.sort((a, b) =>
+            `${a.language || ""}${a.name}`.localeCompare(
+              `${b.language || ""}${b.name}`,
+            ),
+          ),
+        ),
       )
       .catch(() => setVoices([]));
   }, []);
 
   const currentVoice = voices.find((v) => v.identifier === s.voiceId);
-  const onlineVersions = versions.filter((v) => v.source === 'youversion');
-  const esvAvailable = onlineVersions.some((v) => /(?:^|\W)ESV(?:\W|$)/i.test(`${v.abbr} ${v.name}`));
+  const onlineVersions = versions.filter((v) => v.source === "youversion");
+  const esvAvailable = onlineVersions.some((v) =>
+    /(?:^|\W)ESV(?:\W|$)/i.test(`${v.abbr} ${v.name}`),
+  );
 
   const previewVoice = useCallback(
     (identifier) => {
       Speech.stop();
-      const opts = { language: 'en-US', rate: s.speechRate };
+      const selected = voices.find((voice) => voice.identifier === identifier);
+      const opts = {
+        language: selected?.language || "en-US",
+        rate: s.speechRate,
+      };
       if (identifier) opts.voice = identifier;
-      Speech.speak('This is how your chapters will sound.', opts);
+      Speech.speak("This is how your chapters will sound.", opts);
     },
-    [s.speechRate]
+    [s.speechRate, voices],
   );
+
+  const setReminder = async (
+    enabled,
+    hour = s.readingReminder.hour,
+    minute = s.readingReminder.minute,
+  ) => {
+    try {
+      if (enabled) {
+        await scheduleReadingReminder(hour, minute);
+        s.setReadingReminder({ enabled: true, hour, minute });
+      } else {
+        await cancelReadingReminder();
+        s.setReadingReminder({ ...s.readingReminder, enabled: false });
+      }
+    } catch (error) {
+      Alert.alert("Could not update reminder", String(error.message || error));
+    }
+  };
+
+  const setOnlineAccess = (enabled) => {
+    if (!enabled && s.version.startsWith("yv:")) s.setVersion("kjv");
+    s.setAllowOnlineContent(enabled);
+  };
+
+  const exportData = async (format) => {
+    try {
+      await shareUserBackup(format);
+    } catch (error) {
+      Alert.alert("Could not export data", String(error.message || error));
+    }
+  };
 
   const pickImport = async () => {
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
+      const res = await pickJsonDocument();
       if (res.canceled || !res.assets || !res.assets.length) return;
       setImporting(0);
       const contents = await new File(res.assets[0].uri).text();
       const json = JSON.parse(contents);
-      await importTranslation(json, setImporting);
+      const translation = prepareTranslationImport(json, res.assets[0].name);
+      await importTranslation(translation, setImporting);
       await refresh();
-      s.setVersion(json.id);
-      Alert.alert('Version added', `${json.abbr} is ready to read.`);
+      s.setVersion(translation.id);
+      Alert.alert(
+        "Version added",
+        translation.sourceNoticeUnknown
+          ? `${translation.abbr} is ready to read offline. Its source/license was not included in the file; confirm you have permission to use it.`
+          : `${translation.abbr} is ready to read.`,
+      );
     } catch (e) {
-      Alert.alert('Could not import', String(e.message || e));
+      Alert.alert("Could not import", String(e.message || e));
     } finally {
       setImporting(null);
     }
   };
 
+  const pickCrossReferences = async () => {
+    try {
+      const res = await pickJsonDocument();
+      if (res.canceled || !res.assets || !res.assets.length) return;
+      const contents = await new File(res.assets[0].uri).text();
+      const imported = await importCrossReferenceData(JSON.parse(contents));
+      Alert.alert(
+        "References added",
+        `${imported} new cross-reference${imported === 1 ? "" : "s"} added.`,
+      );
+    } catch (error) {
+      Alert.alert(
+        "Could not import references",
+        String(error.message || error),
+      );
+    }
+  };
+
   const confirmRemove = (v) =>
-    Alert.alert(`Remove ${v.abbr}?`, 'Your notes, highlights and bookmarks stay. You can import it again later.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await removeTranslation(v.id);
-          if (s.version === v.id) s.setVersion('kjv');
-          refresh();
+    Alert.alert(
+      `Remove ${v.abbr}?`,
+      "Your notes, highlights and bookmarks stay. You can import it again later.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            await removeTranslation(v.id);
+            if (s.version === v.id) s.setVersion("kjv");
+            refresh();
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingVertical: space.lg, gap: space.xl }}>
+      <ScrollView
+        contentContainerStyle={{ paddingVertical: space.lg, gap: space.xl }}
+      >
         <BText variant="display" style={{ paddingHorizontal: space.lg }}>
           Settings
         </BText>
@@ -133,30 +219,67 @@ export default function SettingsScreen() {
           </View>
         </Section>
 
+        <Section title="Privacy">
+          <Row
+            title="Allow online content"
+            subtitle={
+              s.allowOnlineContent
+                ? "YouVersion and external story media can connect when used."
+                : "Offline-first. No online Bible catalogue or story media is loaded."
+            }
+            right={
+              <Switch
+                value={s.allowOnlineContent}
+                onValueChange={setOnlineAccess}
+                trackColor={{ true: t.accent }}
+              />
+            }
+          />
+          <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
+            No account or in-app analytics are used. Turning this on shares
+            requests with the selected content providers.
+          </BText>
+        </Section>
+
         <Section title="Bible version">
           {versions.map((v) => (
             <Row
               key={v.id}
               title={`${v.abbr}  ${v.name}`}
-              subtitle={v.note}
+              subtitle={`${v.note}${v.language ? ` · ${v.language}` : ""}${v.attribution ? ` · ${v.attribution}` : ""}`}
               onPress={() => s.setVersion(v.id)}
               right={
                 v.id === s.version ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
-                ) : v.source === 'imported' ? (
-                  <Button small variant="ghost" label="Remove" onPress={() => confirmRemove(v)} />
+                ) : v.source === "imported" ? (
+                  <Button
+                    small
+                    variant="ghost"
+                    label="Remove"
+                    onPress={() => confirmRemove(v)}
+                  />
                 ) : null
               }
             />
           ))}
           {onlineError ? (
-            <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
-              Could not load YouVersion versions: {String(onlineError.message || onlineError)}
+            <BText
+              variant="caption"
+              soft
+              style={{ paddingHorizontal: space.lg }}
+            >
+              Could not load YouVersion versions:{" "}
+              {String(onlineError.message || onlineError)}
             </BText>
           ) : null}
           {!onlineError && onlineVersions.length > 0 && !esvAvailable ? (
-            <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
-              ESV is not listed for this App Key. Contact YouVersion if you expect it to be available.
+            <BText
+              variant="caption"
+              soft
+              style={{ paddingHorizontal: space.lg }}
+            >
+              ESV is not listed for this App Key. Contact YouVersion if you
+              expect it to be available.
             </BText>
           ) : null}
           <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
@@ -169,9 +292,9 @@ export default function SettingsScreen() {
             />
             {importing !== null ? <ProgressBar value={importing} /> : null}
             <BText variant="caption" soft>
-              YouVersion versions load online. Only versions returned for this App Key are listed; check the
-              YouVersion portal if a licensed version you expect is missing. You can also import an authorized
-              JSON file; the format is in the README.
+              YouVersion versions load online. You can import standard Bible
+              JSON files or the TagAngBiblia and CebPinadayag files; imported
+              text is stored on this device. See the README for details.
             </BText>
           </View>
         </Section>
@@ -179,11 +302,20 @@ export default function SettingsScreen() {
         <Section title="Audio narration">
           <Row
             title="Voice"
-            subtitle={currentVoice ? currentVoice.name : 'Device default'}
+            subtitle={currentVoice ? currentVoice.name : "Device default"}
             onPress={() => setVoiceSheet(true)}
-            right={<Ionicons name="chevron-forward" size={18} color={t.inkSoft} />}
+            right={
+              <Ionicons name="chevron-forward" size={18} color={t.inkSoft} />
+            }
           />
-          <View style={{ paddingHorizontal: space.lg, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          <View
+            style={{
+              paddingHorizontal: space.lg,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: space.sm,
+            }}
+          >
             {RATES.map(([rate, label]) => (
               <Chip
                 key={rate}
@@ -198,31 +330,124 @@ export default function SettingsScreen() {
           <Row
             title="Keep going into the next chapter"
             subtitle="Narration continues until you stop it."
-            right={<Switch value={s.autoAdvance} onValueChange={s.setAutoAdvance} trackColor={{ true: t.accent }} />}
+            right={
+              <Switch
+                value={s.autoAdvance}
+                onValueChange={s.setAutoAdvance}
+                trackColor={{ true: t.accent }}
+              />
+            }
           />
+          <Row
+            title="Daily reading reminder"
+            subtitle={
+              s.readingReminder.enabled
+                ? `At ${String(s.readingReminder.hour).padStart(2, "0")}:${String(s.readingReminder.minute).padStart(2, "0")}`
+                : "A private reminder scheduled on this device."
+            }
+            right={
+              <Switch
+                value={s.readingReminder.enabled}
+                onValueChange={(enabled) => setReminder(enabled)}
+                trackColor={{ true: t.accent }}
+              />
+            }
+          />
+          {s.readingReminder.enabled ? (
+            <View
+              style={{
+                paddingHorizontal: space.lg,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: space.sm,
+              }}
+            >
+              {[8, 12, 20].map((hour) => (
+                <Chip
+                  key={hour}
+                  label={`${String(hour).padStart(2, "0")}:00`}
+                  selected={
+                    s.readingReminder.hour === hour &&
+                    s.readingReminder.minute === 0
+                  }
+                  onPress={() => setReminder(true, hour, 0)}
+                />
+              ))}
+            </View>
+          ) : null}
+        </Section>
+
+        <Section title="Your data">
+          <BText variant="caption" soft style={{ paddingHorizontal: space.lg }}>
+            Notes, bookmarks, highlights, study progress, and reminders stay on
+            this device. No account is required. Online providers are contacted
+            only when Allow online content is enabled.
+          </BText>
+          <View
+            style={{
+              paddingHorizontal: space.lg,
+              flexDirection: "row",
+              gap: space.sm,
+            }}
+          >
+            <Button
+              variant="soft"
+              label="Export Markdown"
+              onPress={() => exportData("md")}
+              style={{ flex: 1 }}
+            />
+            <Button
+              variant="soft"
+              label="Export JSON"
+              onPress={() => exportData("json")}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <View style={{ paddingHorizontal: space.lg, gap: space.xs }}>
+            <Button
+              variant="ghost"
+              label="Import cross-reference JSON"
+              onPress={pickCrossReferences}
+            />
+            <BText variant="caption" soft>
+              Expected shape: dataset attribution and references with from/to
+              book, chapter, and verse numbers, plus an optional note. Import
+              only datasets you have permission to use.
+            </BText>
+          </View>
         </Section>
 
         <Section title="About">
           <Card size="compact" style={{ marginHorizontal: space.lg }}>
             <CardContent>
               <CardDescription>
-                KJV, BSB and ASV are bundled for offline reading. YouVersion
-                chapters load online and are not stored permanently. Narration
-                uses your phone's text to speech voices.
+                KJV, BSB and ASV are bundled for offline reading. Import an
+                authorized Bible JSON file to add another offline version;
+                YouVersion chapters load online and are not stored permanently.
+                Narration uses the selected device voice and language.
               </CardDescription>
             </CardContent>
           </Card>
         </Section>
       </ScrollView>
 
-      <Sheet visible={voiceSheet} onClose={() => setVoiceSheet(false)} title="Narration voice">
+      <Sheet
+        visible={voiceSheet}
+        onClose={() => setVoiceSheet(false)}
+        title="Narration voice"
+      >
         <ScrollView>
           <Row
             title="Device default"
             style={{ paddingHorizontal: 0 }}
-            right={!s.voiceId ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
+            right={
+              !s.voiceId ? (
+                <Ionicons name="checkmark" size={20} color={t.accent} />
+              ) : null
+            }
             onPress={() => {
               s.setVoiceId(null);
+              s.setVoiceLanguage(null);
               previewVoice(null);
             }}
           />
@@ -233,16 +458,22 @@ export default function SettingsScreen() {
               title={v.name}
               subtitle={v.language}
               style={{ paddingHorizontal: 0 }}
-              right={v.identifier === s.voiceId ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
+              right={
+                v.identifier === s.voiceId ? (
+                  <Ionicons name="checkmark" size={20} color={t.accent} />
+                ) : null
+              }
               onPress={() => {
                 s.setVoiceId(v.identifier);
+                s.setVoiceLanguage(v.language || null);
                 previewVoice(v.identifier);
               }}
             />
           ))}
           {!voices.length ? (
             <BText variant="caption" soft style={{ paddingVertical: space.md }}>
-              No English voices were reported by this device. Install one in your system text to speech settings.
+              No voices were reported by this device. Install one in your system
+              text to speech settings.
             </BText>
           ) : null}
         </ScrollView>

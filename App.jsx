@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Literata_400Regular, Literata_600SemiBold } from '@expo-google-fonts/literata';
@@ -12,6 +13,14 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { useSettings, useSettingsHydrated } from './src/store/settings';
 
 SplashScreen.preventAutoHideAsync();
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
 
 function Shell() {
   const t = useTheme();
@@ -50,7 +59,7 @@ export default function App() {
 
   if (!hydrated || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#020B36' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#071B53' }}>
         <StatusBar style="light" />
         <Image
           source={require('./assets/img/versea.png')}

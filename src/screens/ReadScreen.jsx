@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Alert, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -19,11 +19,13 @@ import {
 import ChapterView from "../components/ChapterView";
 import NarrationBar from "../components/NarrationBar";
 import NoteEditorSheet from "../components/NoteEditorSheet";
+import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
 import { getBook, stepChapter } from "../data/books";
-import { setHighlight, toggleBookmark } from "../db/queries";
+import { getVerseCrossReferences, setHighlight, toggleBookmark, toggleMemorizedVerse } from "../db/queries";
 import { useChapter } from "../hooks/useChapter";
 import { useNarration } from "../hooks/useNarration";
+import { useSleepTimer } from "../hooks/useSleepTimer";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { useVersions } from "../hooks/useVersions";
 import { useSettings } from "../store/settings";
@@ -37,6 +39,7 @@ export default function ReadScreen({ navigation, route }) {
   const fontScale = useSettings((s) => s.fontScale);
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
+  const voiceLanguage = useSettings((s) => s.voiceLanguage);
   const autoAdvance = useSettings((s) => s.autoAdvance);
   const setPosition = useSettings((s) => s.setPosition);
   const setVersion = useSettings((s) => s.setVersion);
@@ -49,17 +52,55 @@ export default function ReadScreen({ navigation, route }) {
 
   const [focusVerse, setFocusVerse] = useState(null);
   const [target, setTarget] = useState(null);
+  const [crossReferences, setCrossReferences] = useState([]);
+  const [crossReferencesError, setCrossReferencesError] = useState(null);
   const [noteDraft, setNoteDraft] = useState(null);
   const [versionSheet, setVersionSheet] = useState(false);
   const [sizeSheet, setSizeSheet] = useState(false);
   const autoPlayRef = useRef(false);
+  const bookPlaylistRef = useRef(null);
   const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
 
   const versionInfo = versions.find((v) => v.id === version);
   const versionAbbr = versionInfo ? versionInfo.abbr : version.toUpperCase();
   const title = `${getBook(book).name}, chapter ${chapter}`;
 
+  useEffect(() => {
+    if (!target) {
+      setCrossReferences([]);
+      setCrossReferencesError(null);
+      return undefined;
+    }
+    let active = true;
+    setCrossReferences([]);
+    setCrossReferencesError(null);
+    getVerseCrossReferences(target.book, target.chapter, target.verse, version)
+      .then((rows) => {
+        if (active) setCrossReferences(rows);
+      })
+      .catch((error) => {
+        if (active) setCrossReferencesError(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [target?.book, target?.chapter, target?.verse, version]);
+
   const handleFinished = () => {
+    if (bookPlaylistRef.current !== null) {
+      if (book !== bookPlaylistRef.current) {
+        bookPlaylistRef.current = null;
+        return;
+      }
+      const next = stepChapter(book, chapter, 1);
+      if (!next || next.book !== bookPlaylistRef.current) {
+        bookPlaylistRef.current = null;
+        return;
+      }
+      autoPlayRef.current = true;
+      setPosition(next.book, next.chapter);
+      return;
+    }
     if (!autoAdvance) return;
     const next = stepChapter(book, chapter, 1);
     if (next) {
@@ -73,9 +114,16 @@ export default function ReadScreen({ navigation, route }) {
     title,
     rate: speechRate,
     voiceId,
+    voiceLanguage: voiceLanguage || versionInfo?.language,
     onFinished: handleFinished,
   });
+  const [timerVisible, setTimerVisible] = useState(false);
+  const sleepTimer = useSleepTimer(narration.stop);
   const { stop: stopNarration, play: playNarration } = narration;
+
+  useEffect(() => {
+    if (narration.status === "idle") sleepTimer.cancel();
+  }, [narration.status, sleepTimer.cancel]);
 
   // Jumps from Stories, Search and Saved arrive as route params.
   useEffect(() => {
@@ -84,11 +132,13 @@ export default function ReadScreen({ navigation, route }) {
     setPosition(p.book, p.chapter || 1);
     setFocusVerse(p.verse || null);
     if (p.autoplay) autoPlayRef.current = true;
+    if (p.playBook) bookPlaylistRef.current = p.book;
     navigation.setParams({
       book: undefined,
       chapter: undefined,
       verse: undefined,
       autoplay: undefined,
+      playBook: undefined,
     });
   }, [route.params, navigation, setPosition]);
 
@@ -129,39 +179,83 @@ export default function ReadScreen({ navigation, route }) {
   const header = (
     <View
       style={{
-        flexDirection: "row",
-        alignItems: "center",
         paddingHorizontal: space.lg,
-        paddingVertical: space.sm,
+        paddingTop: space.sm,
+        paddingBottom: space.md,
         gap: space.sm,
+        backgroundColor: t.header,
       }}
     >
-      <Pressable
-        onPress={() => navigation.navigate("BookPicker")}
-        accessibilityRole="button"
-        accessibilityLabel="Choose book and chapter"
-        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
-      >
-        <BText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {getBook(book).name} {chapter}
-        </BText>
-        <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
-      </Pressable>
-      <Chip label={versionAbbr} onPress={() => setVersionSheet(true)} />
-      <IconButton
-        icon="text"
-        label="Text size"
-        onPress={() => setSizeSheet(true)}
-      />
-      {narration.status === "idle" ? (
-        <Button
-          small
-          icon="headset"
-          label="Listen"
-          onPress={narration.play}
-          disabled={!data.verses.length}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <Pressable
+          onPress={() => navigation.navigate("BookPicker")}
+          accessibilityRole="button"
+          accessibilityLabel="Choose book and chapter"
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          <BText
+            variant="caption"
+            color="#C4D3F8"
+            style={{ letterSpacing: 1.1, textTransform: "uppercase" }}
+          >
+            Reading
+          </BText>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <BText
+              variant="title"
+              color="#FFFFFF"
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {getBook(book).name} {chapter}
+            </BText>
+            <Ionicons name="chevron-down" size={18} color="#D9E5FF" />
+          </View>
+        </Pressable>
+        <Chip
+          label={versionAbbr}
+          selected
+          onPress={() => setVersionSheet(true)}
+          style={{ borderColor: "transparent" }}
         />
-      ) : null}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <BText
+          variant="caption"
+          color="#C4D3F8"
+          numberOfLines={1}
+          style={{ flex: 1 }}
+        >
+          {versionInfo?.name || "Bible version"}
+        </BText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <IconButton
+            icon="git-compare-outline"
+            label="Compare versions"
+            onPress={() => navigation.navigate("Compare", { book, chapter, primaryVersion: version })}
+            color="#FFFFFF"
+            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+          />
+          <IconButton
+            icon="text"
+            label="Text size"
+            onPress={() => setSizeSheet(true)}
+            color="#FFFFFF"
+            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+          />
+          {narration.status === "idle" ? (
+            <Button
+              small
+              variant="soft"
+              icon="headset"
+              label="Listen"
+              onPress={narration.play}
+              disabled={!data.verses.length}
+              style={{ backgroundColor: "#FFFFFF" }}
+            />
+          ) : null}
+        </View>
+      </View>
     </View>
   );
 
@@ -260,6 +354,7 @@ export default function ReadScreen({ navigation, route }) {
         verses={data.verses}
         highlights={data.highlights}
         bookmarks={data.bookmarks}
+        memorizedVerses={data.memorizedVerses}
         noteVerses={data.noteVerses}
         fontScale={fontScale}
         currentIndex={narration.status === "idle" ? null : narration.index}
@@ -280,10 +375,15 @@ export default function ReadScreen({ navigation, route }) {
           index={narration.index}
           total={data.verses.length}
           title={title}
+          remainingSeconds={sleepTimer.remainingSeconds}
+          onSetTimer={() => setTimerVisible(true)}
           onToggle={toggleNarration}
           onPrev={() => narration.skip(-1)}
           onNext={() => narration.skip(1)}
-          onStop={narration.stop}
+          onStop={() => {
+            bookPlaylistRef.current = null;
+            narration.stop();
+          }}
         />
       ) : null}
 
@@ -292,6 +392,9 @@ export default function ReadScreen({ navigation, route }) {
         versionAbbr={versionAbbr}
         highlight={target ? data.highlights[target.verse] : null}
         bookmarked={target ? data.bookmarks.has(target.verse) : false}
+        memorized={target ? data.memorizedVerses.has(target.verse) : false}
+        crossReferences={crossReferences}
+        crossReferencesError={crossReferencesError}
         onClose={() => setTarget(null)}
         onHighlight={async (color) => {
           await setHighlight(target.book, target.chapter, target.verse, color);
@@ -300,6 +403,14 @@ export default function ReadScreen({ navigation, route }) {
         onBookmark={async () => {
           await toggleBookmark(target.book, target.chapter, target.verse);
           data.refresh();
+        }}
+        onMemorize={async () => {
+          try {
+            await toggleMemorizedVerse(target.book, target.chapter, target.verse);
+            data.refresh();
+          } catch (error) {
+            Alert.alert("Could not update memory verse", String(error.message || error));
+          }
         }}
         onNote={() => {
           setNoteDraft({
@@ -314,8 +425,44 @@ export default function ReadScreen({ navigation, route }) {
           narration.playFrom(i);
           setTarget(null);
         }}
+        onCreateImage={() => {
+          navigation.navigate("VerseCard", {
+            book: target.book,
+            chapter: target.chapter,
+            verse: target.verse,
+            text: target.text,
+            versionAbbr,
+            attribution: data.attribution,
+          });
+          setTarget(null);
+        }}
+        onProject={() => {
+          navigation.navigate("Projector", {
+            book: target.book,
+            chapter: target.chapter,
+            verse: target.verse,
+            text: target.text,
+            versionAbbr,
+            version,
+          });
+          setTarget(null);
+        }}
+        onOpenCrossReference={(reference) => {
+          setTarget(null);
+          navigation.navigate("Tabs", {
+            screen: "Bible",
+            params: { book: reference.book, chapter: reference.chapter, verse: reference.verse },
+          });
+        }}
       />
 
+      <SleepTimerSheet
+        visible={timerVisible}
+        onClose={() => setTimerVisible(false)}
+        onSet={sleepTimer.setMinutes}
+        onCancel={sleepTimer.cancel}
+        remainingSeconds={sleepTimer.remainingSeconds}
+      />
       <NoteEditorSheet
         visible={!!noteDraft}
         note={noteDraft}

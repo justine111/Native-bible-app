@@ -3,6 +3,10 @@ import { ScrollView, View } from 'react-native';
 import {
   BText,
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   IconButton,
   ProgressBar,
   Screen,
@@ -11,12 +15,17 @@ import {
   useTheme,
 } from '../beui';
 import NarrationBar from '../components/NarrationBar';
+import SleepTimerSheet from '../components/SleepTimerSheet';
+import StoryRegionMap from '../components/StoryRegionMap';
 import StoryVideo from '../components/StoryVideo';
 import { formatRef } from '../data/books';
-import { getStory } from '../data/stories';
-import { getChapterVerses } from '../db/queries';
+import { getStory, STORIES } from '../data/stories';
+import { getStoryMapInfo } from '../data/storyMap';
+import { getChapterVerses, getTranslationAttribution } from '../db/queries';
 import { useNarration } from '../hooks/useNarration';
+import { useSleepTimer } from '../hooks/useSleepTimer';
 import { useVersionLoader } from '../hooks/useVersionLoader';
+import { useVersions } from '../hooks/useVersions';
 import { getYouVersionChapter } from '../services/youversion';
 import { useSettings } from '../store/settings';
 
@@ -27,11 +36,17 @@ export default function StoryScreen({ navigation, route }) {
   const fontScale = useSettings((s) => s.fontScale);
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
+  const voiceLanguage = useSettings((s) => s.voiceLanguage);
+  const { versions } = useVersions();
+  const versionLanguage = versions.find((item) => item.id === version)?.language;
   const loader = useVersionLoader(version);
   const [passage, setPassage] = useState([]);
   const [passageLoading, setPassageLoading] = useState(false);
   const [passageError, setPassageError] = useState(null);
   const [copyright, setCopyright] = useState(null);
+  const [kidsMode, setKidsMode] = useState(false);
+  const [quizResult, setQuizResult] = useState(null);
+  const [timerVisible, setTimerVisible] = useState(false);
 
   useEffect(() => {
     if (!loader.ready || !story) return undefined;
@@ -40,7 +55,10 @@ export default function StoryScreen({ navigation, route }) {
     setPassageError(null);
     const loadPassage = version.startsWith('yv:')
       ? getYouVersionChapter(version.slice(3), story.book, story.chapter)
-      : getChapterVerses(version, story.book, story.chapter).then((verses) => ({ verses, attribution: null }));
+      : Promise.all([
+        getChapterVerses(version, story.book, story.chapter),
+        getTranslationAttribution(version),
+      ]).then(([verses, attribution]) => ({ verses, attribution }));
     loadPassage
       .then(({ verses, attribution }) => {
         if (alive) {
@@ -64,11 +82,21 @@ export default function StoryScreen({ navigation, route }) {
     title: story ? story.title : '',
     rate: speechRate,
     voiceId,
+    voiceLanguage: voiceLanguage || versionLanguage,
   });
+  const sleepTimer = useSleepTimer(narration.stop);
+
+  useEffect(() => {
+    if (narration.status === 'idle') sleepTimer.cancel();
+  }, [narration.status, sleepTimer.cancel]);
 
   if (!story) return null;
   const ref = formatRef(story.book, story.chapter, story.verseStart, story.verseEnd);
   const size = 18 * fontScale;
+  const mapInfo = getStoryMapInfo(story);
+  const quizChoices = [story, ...STORIES.filter((item) => item.id !== story.id && (item.book !== story.book || item.chapter !== story.chapter)).slice(0, 3)]
+    .map((item) => ({ id: item.id, reference: formatRef(item.book, item.chapter, item.verseStart, item.verseEnd) }))
+    .sort((a, b) => a.reference.localeCompare(b.reference));
 
   const toggle = () => {
     if (narration.status === 'playing') narration.pause();
@@ -81,19 +109,28 @@ export default function StoryScreen({ navigation, route }) {
         <IconButton icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />
       </View>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.sm, gap: space.lg }}>
-        <StoryVideo story={story} />
+        {!kidsMode ? <StoryVideo story={story} navigation={navigation} /> : null}
 
         <View style={{ gap: 4 }}>
           <BText variant="display">{story.title}</BText>
           <BText variant="label" color={t.accent}>
             {ref}
           </BText>
-          <BText variant="body" soft style={{ marginTop: 4 }}>
+          <BText variant="body" soft style={{ marginTop: 4, fontSize: kidsMode ? 22 : undefined, lineHeight: kidsMode ? 34 : undefined }}>
             {story.summary}
           </BText>
         </View>
 
         <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+          <Button
+            variant={kidsMode ? 'soft' : 'ghost'}
+            icon="happy-outline"
+            label={kidsMode ? 'Kids mode on' : 'Kids mode'}
+            onPress={() => {
+              setKidsMode((value) => !value);
+              setQuizResult(null);
+            }}
+          />
           <Button
             icon={narration.status === 'playing' ? 'pause' : 'headset'}
             label={narration.status === 'playing' ? 'Pause' : narration.status === 'paused' ? 'Resume' : 'Listen to this story'}
@@ -106,12 +143,47 @@ export default function StoryScreen({ navigation, route }) {
             label="Read the chapter"
             onPress={() =>
               navigation.navigate('Tabs', {
-                screen: 'Read',
+                screen: 'Bible',
                 params: { book: story.book, chapter: story.chapter, verse: story.verseStart },
               })
             }
           />
+          <Button
+            variant="soft"
+            icon="map-outline"
+            label="Story map"
+            onPress={() => navigation.navigate('StoryMap', { id: story.id })}
+          />
         </View>
+
+        {kidsMode ? (
+          <Card size="compact">
+            <CardHeader><CardTitle>Story quiz</CardTitle></CardHeader>
+            <CardContent style={{ gap: space.sm }}>
+              <BText variant="body">Which Bible passage tells this story?</BText>
+              {quizChoices.map((choice) => (
+                <Button
+                  key={choice.id}
+                  variant="soft"
+                  label={choice.reference}
+                  onPress={() => setQuizResult(choice.id === story.id ? 'correct' : 'try-again')}
+                />
+              ))}
+              {quizResult ? (
+                <BText variant="label" color={quizResult === 'correct' ? t.accent : t.danger}>
+                  {quizResult === 'correct' ? 'That’s right!' : 'Try again. Look at the story reference above.'}
+                </BText>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <Card size="compact" variant="muted">
+          <CardHeader><CardTitle>Story map</CardTitle></CardHeader>
+          <CardContent style={{ gap: space.sm }}>
+            <StoryRegionMap mapInfo={mapInfo} />
+          </CardContent>
+        </Card>
 
         {!loader.ready ? (
           <View style={{ gap: space.sm }}>
@@ -167,12 +239,21 @@ export default function StoryScreen({ navigation, route }) {
           index={narration.index}
           total={passage.length}
           title={story.title}
+          remainingSeconds={sleepTimer.remainingSeconds}
+          onSetTimer={() => setTimerVisible(true)}
           onToggle={toggle}
           onPrev={() => narration.skip(-1)}
           onNext={() => narration.skip(1)}
           onStop={narration.stop}
         />
       ) : null}
+      <SleepTimerSheet
+        visible={timerVisible}
+        onClose={() => setTimerVisible(false)}
+        onSet={sleepTimer.setMinutes}
+        onCancel={sleepTimer.cancel}
+        remainingSeconds={sleepTimer.remainingSeconds}
+      />
     </Screen>
   );
 }

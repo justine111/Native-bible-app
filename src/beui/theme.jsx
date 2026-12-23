@@ -1,39 +1,43 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useColorScheme } from "react-native";
 
-// beUI tokens. Lapis blue on cool slate. Scripture is set in Literata, the UI in the system sans.
+// Scripture uses Literata; the interface uses the system sans for clear reading controls.
 const light = {
   mode: "light",
-  bg: "#FFFFFF",
+  bg: "#F2F6FD",
   surface: "#FFFFFF",
-  surfaceAlt: "#E7EBEA",
-  ink: "#14202B",
-  inkSoft: "#000000",
-  line: "#D3DAD8",
-  accent: "#021A54",
-  accentSoft: "#DCE5F6",
-  cardGradient: "linear-gradient(135deg, #FFFFFF 0%, #FFFFFF 100%)",
+  surfaceAlt: "#E6EEFC",
+  ink: "#14213B",
+  inkSoft: "#52627D",
+  line: "#D5E0F2",
+  accent: "#09245F",
+  accentSoft: "#DDE9FF",
+  accentWarm: "#B8860B",
+  header: "#071B53",
+  cardGradient: "linear-gradient(135deg, #DCE9FF 0%, #F2E2B8 100%)",
   onAccent: "#FFFFFF",
-  danger: "#B3402F",
-  scrim: "rgba(10,16,22,0.45)",
-  cardTitle: "#021A54",
+  danger: "#B33D4A",
+  scrim: "rgba(8,18,42,0.54)",
+  cardTitle: "#10265B",
 };
 
 const dark = {
   mode: "dark",
-  bg: "#151515",
-  surface: "#151515",
-  surfaceAlt: "#1F2830",
-  ink: "#E7ECF1",
-  inkSoft: "#93A1AE",
-  line: "#2A343D",
-  accent: "#8DB0FF",
-  accentSoft: "#1E2D4B",
-  cardGradient: "linear-gradient(135deg, #1F2830 0%, #1E2D4B 100%)",
-  onAccent: "#0E1318",
-  danger: "#F08A78",
-  scrim: "rgba(0,0,0,0.6)",
-  cardTitle: "#FFFFFF",
+  bg: "#0D1425",
+  surface: "#151F36",
+  surfaceAlt: "#202E4D",
+  ink: "#EDF2FF",
+  inkSoft: "#A6B5D2",
+  line: "#2C3D60",
+  accent: "#9CB9FF",
+  accentSoft: "#20355F",
+  accentWarm: "#D6A62A",
+  header: "#142858",
+  cardGradient: "linear-gradient(135deg, #203E81 0%, #75611D 100%)",
+  onAccent: "#10204A",
+  danger: "#F18E9C",
+  scrim: "rgba(0,0,0,0.68)",
+  cardTitle: "#F1F4FF",
 };
 
 export const HIGHLIGHTS = [
@@ -54,7 +58,7 @@ export const highlightFill = (id, mode) => {
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 8, md: 12, lg: 20, pill: 999 };
+export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
 
 export const fonts = {
   scripture: "Literata_400Regular",

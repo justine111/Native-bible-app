@@ -13,21 +13,21 @@ import { fonts, radius, space, useTheme } from "./theme";
 
 const VARIANTS = {
   display: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 32,
+    lineHeight: 38,
     fontWeight: "700",
-    letterSpacing: -0.5,
+    letterSpacing: -0.7,
   },
   title: {
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 23,
+    lineHeight: 30,
     fontWeight: "700",
-    letterSpacing: -0.2,
+    letterSpacing: -0.4,
   },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
-  body: { fontSize: 15, lineHeight: 21, fontWeight: "400" },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: "400" },
-  label: { fontSize: 14, lineHeight: 18, fontWeight: "600" },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: "600" },
+  body: { fontSize: 16, lineHeight: 24, fontWeight: "400" },
+  caption: { fontSize: 13, lineHeight: 19, fontWeight: "400" },
+  label: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
 };
 
 export function BText({

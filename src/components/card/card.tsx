@@ -33,8 +33,8 @@ export type CardSize = "default" | "compact";
 const CardSizeContext = createContext<CardSize>("default");
 
 const VARIANTS: Record<CardVariant, string> = {
-  outlined: "border-border bg-background",
-  muted: "border-transparent bg-background",
+  outlined: "bg-surface",
+  muted: "bg-surface-alt",
 };
 // The root owns the vertical padding and the gap between parts; each part pads
 // itself horizontally, so any part can be left out without others losing edges.
@@ -47,7 +47,7 @@ const INSETS: Record<CardSize, string> = {
   compact: "px-4",
 };
 
-const RADIUS = 16;
+const RADIUS = 24;
 const PRESS_SCALE = 0.985;
 const SELECT_FADE = { duration: 200, reduceMotion: motion.fade.reduceMotion };
 
@@ -109,7 +109,7 @@ export function Card({
   }));
   const ringStyle = useAnimatedStyle(() => ({ opacity: selection.value }));
 
-  const surface = `rounded-2xl border ${VARIANTS[variant]} ${ROOT_SIZES[size]} ${disabled ? "opacity-50" : ""} ${className}`;
+  const surface = `rounded-3xl shadow-sm ${VARIANTS[variant]} ${ROOT_SIZES[size]} ${disabled ? "opacity-50" : ""} ${className}`;
   const ring = (
     <Animated.View
       style={[styles.ring, { borderColor: ringColor }, ringStyle]}
