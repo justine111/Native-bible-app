@@ -142,7 +142,12 @@ function MiniPlayer({ onOpenBible }) {
             <BText variant="label" numberOfLines={1} style={{ fontSize: 13 }}>
               {player.title}
             </BText>
-            <BText variant="caption" soft numberOfLines={1} style={{ fontSize: 12 }}>
+            <BText
+              variant="caption"
+              soft
+              numberOfLines={1}
+              style={{ fontSize: 12 }}
+            >
               {player.status === "paused" ? "Paused" : "Listening"}
               {player.index != null && player.index >= 0
                 ? ` · v.${player.index + 1}/${player.total}`
@@ -201,7 +206,9 @@ function TabIcon({ name, focused, color }) {
 
   useEffect(() => {
     scale.value = reducedMotion
-      ? focused ? 1 : 0.94
+      ? focused
+        ? 1
+        : 0.94
       : withSpring(focused ? 1.05 : 0.95, SPRING_PRESS);
   }, [focused, reducedMotion, scale]);
 

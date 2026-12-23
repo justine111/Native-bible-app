@@ -80,7 +80,7 @@ export default function App() {
 
   if (!hydrated || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0D1530' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#06133C' }}>
         <StatusBar style="light" />
         <Image
           source={require('./assets/img/versea.png')}
