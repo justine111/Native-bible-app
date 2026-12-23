@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, ScrollView, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   BText,
@@ -8,12 +8,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Chip,
   EmptyState,
-  Field,
+  fonts,
+  IconButton,
   Screen,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   space,
   useTheme,
 } from "../beui";
@@ -21,7 +20,7 @@ import { formatRef } from "../data/books";
 import { storiesByTestament } from "../data/stories";
 import StoryCover from "../components/StoryCover";
 import PhotoHero from "../components/PhotoHero";
-import { getStoryHeroImage } from "../data/heroImages";
+import { getStoriesHeroImage } from "../data/heroImages";
 
 export default function StoriesScreen({ navigation }) {
   const t = useTheme();
@@ -38,54 +37,141 @@ export default function StoriesScreen({ navigation }) {
         s.summary.toLowerCase().includes(q),
     );
     return mode === "timeline"
-      ? matches.slice().sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verseStart - b.verseStart)
+      ? matches
+          .slice()
+          .sort(
+            (a, b) =>
+              a.book - b.book ||
+              a.chapter - b.chapter ||
+              a.verseStart - b.verseStart,
+          )
       : matches;
   }, [testament, filter, mode]);
 
   return (
-    <Screen>
+    <Screen edges={[]}>
       <FlatList
         key={mode}
         data={stories}
         numColumns={mode === "timeline" ? 1 : 2}
         keyExtractor={(s) => s.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: space.lg, gap: space.md }}
+        contentContainerStyle={{
+          paddingHorizontal: space.lg,
+          paddingBottom: space.xxl,
+          gap: space.md,
+        }}
         columnWrapperStyle={mode === "timeline" ? undefined : { gap: space.md }}
         ListHeaderComponent={
-          <View style={{ gap: space.md, marginBottom: space.sm }}>
+          <View style={{ marginHorizontal: -space.lg, marginBottom: space.sm }}>
             <PhotoHero
-              source={getStoryHeroImage(testament === "OT" ? "stories-old-testament" : "stories-new-testament")}
-              style={{ height: 190 }}
+              source={getStoriesHeroImage(testament)}
+              variant="background"
+              style={{ height: 340 }}
             >
-              <BText variant="display" color="#F4F1EA">Stories</BText>
-              <BText variant="caption" color="#E2E0DA">People, places, and promises across Scripture</BText>
+              <BText
+                variant="caption"
+                color="#F2C46D"
+                style={{ letterSpacing: 1.4, textTransform: "uppercase" }}
+              >
+                Walk through Scripture
+              </BText>
+              <BText
+                variant="display"
+                color="#F4F1EA"
+                style={{ fontSize: 36, lineHeight: 44 }}
+              >
+                Stories
+              </BText>
+              <BText variant="caption" color="#E2E0DA">
+                People, places, and promises that shape our faith.
+              </BText>
             </PhotoHero>
-            <Tabs value={mode} onValueChange={setMode} variant="segment">
-              <TabsList className="w-full" stretch>
-                <TabsTrigger value="stories">Stories</TabsTrigger>
-                <TabsTrigger value="timeline">Timeline</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            {mode === "timeline" ? (
-              <BText variant="caption" soft>Ordered by Bible passage; dates are not supplied by the current story data.</BText>
-            ) : null}
-            <Tabs
-              value={testament}
-              onValueChange={setTestament}
-              variant="segment"
+            <View
+              style={{
+                paddingHorizontal: space.lg,
+                paddingTop: space.md,
+                gap: space.md,
+              }}
             >
-              <TabsList className="w-full">
-                <TabsTrigger value="OT">Old Testament</TabsTrigger>
-                <TabsTrigger value="NT">New Testament</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <Field
-              placeholder="Find a story"
-              value={filter}
-              onChangeText={setFilter}
-              autoCorrect={false}
-            />
+              <View style={{ flexDirection: "row", gap: space.sm }}>
+                <Chip
+                  label="Stories"
+                  selected={mode === "stories"}
+                  onPress={() => setMode("stories")}
+                />
+                <Chip
+                  label="Timeline"
+                  selected={mode === "timeline"}
+                  onPress={() => setMode("timeline")}
+                />
+              </View>
+              {mode === "timeline" ? (
+                <BText variant="caption" soft>
+                  Ordered by Bible passage; dates are not supplied by the
+                  current story data.
+                </BText>
+              ) : null}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: space.sm }}
+              >
+                <Chip
+                  label="Old Testament"
+                  selected={testament === "OT"}
+                  onPress={() => setTestament("OT")}
+                />
+                <Chip
+                  label="New Testament"
+                  selected={testament === "NT"}
+                  onPress={() => setTestament("NT")}
+                />
+              </ScrollView>
+              <View
+                style={{
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  paddingHorizontal: space.md,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  borderRadius: 20,
+                  backgroundColor: t.surface,
+                }}
+              >
+                <Ionicons name="search" size={18} color={t.inkSoft} />
+                <TextInput
+                  accessibilityLabel="Find a story"
+                  placeholder="Search stories"
+                  placeholderTextColor={t.inkSoft}
+                  value={filter}
+                  onChangeText={setFilter}
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  style={{
+                    flex: 1,
+                    paddingVertical: space.sm,
+                    color: t.ink,
+                    fontFamily: fonts.ui,
+                    fontSize: 14,
+                  }}
+                />
+                {filter ? (
+                  <IconButton
+                    icon="close"
+                    size={18}
+                    color={t.inkSoft}
+                    onPress={() => setFilter("")}
+                    label="Clear story search"
+                  />
+                ) : null}
+              </View>
+              <BText variant="caption" soft>
+                {stories.length} {stories.length === 1 ? "story" : "stories"}
+              </BText>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -95,12 +181,21 @@ export default function StoriesScreen({ navigation }) {
             body="Try a different word."
           />
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) =>
           mode === "timeline" ? (
             <View style={{ flexDirection: "row", gap: space.md }}>
               <View style={{ width: 18, alignItems: "center" }}>
                 <View style={{ width: 2, flex: 1, backgroundColor: t.line }} />
-                <View style={{ position: "absolute", top: 16, width: 12, height: 12, borderRadius: 6, backgroundColor: t.accent }} />
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 16,
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    backgroundColor: t.accent,
+                  }}
+                />
               </View>
               <Card
                 accessibilityRole="button"
@@ -113,79 +208,86 @@ export default function StoriesScreen({ navigation }) {
                 </CardHeader>
                 <CardContent style={{ gap: space.xs }}>
                   <BText variant="caption" color={t.accent}>
-                    {formatRef(item.book, item.chapter, item.verseStart, item.verseEnd)}
+                    {formatRef(
+                      item.book,
+                      item.chapter,
+                      item.verseStart,
+                      item.verseEnd,
+                    )}
                   </BText>
                   <CardDescription>{item.summary}</CardDescription>
                 </CardContent>
               </Card>
             </View>
           ) : (
-          <View style={{ width: "48%", minWidth: 0, paddingVertical: 0.2 }}>
-            <Card
-              accessibilityRole="button"
-              onPress={() => navigation.navigate("Story", { id: item.id })}
-              size="compact"
-              style={{
-                backgroundColor: t.surface,
-                borderColor: t.line,
-                paddingTop: 0,
-                paddingBottom: space.md,
-                gap: space.sm,
-                shadowColor: t.ink,
-                shadowOffset: { width: 0, height: 3 },
-                shadowOpacity: t.mode === "dark" ? 0.16 : 0.06,
-                shadowRadius: 10,
-                elevation: 2,
-              }}
-            >
-              <View style={{ position: "relative" }}>
-                <StoryCover story={item} />
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    right: space.sm,
-                    bottom: space.sm,
-                    width: 32,
-                    height: 32,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 16,
-                    backgroundColor: t.accent,
-                  }}
-                >
-                  <Ionicons name="play" size={16} color={t.onAccent} />
+            <View style={{ width: "48%", minWidth: 0, paddingVertical: 0.2 }}>
+              <Card
+                accessibilityRole="button"
+                onPress={() => navigation.navigate("Story", { id: item.id })}
+                size="compact"
+                style={{
+                  backgroundColor: t.surface,
+                  borderColor: t.line,
+                  paddingTop: 0,
+                  paddingBottom: space.md,
+                  gap: space.sm,
+                  shadowColor: t.ink,
+                  shadowOffset: { width: 0, height: 3 },
+                  shadowOpacity: t.mode === "dark" ? 0.16 : 0.06,
+                  shadowRadius: 10,
+                  elevation: 2,
+                  overflow: "hidden",
+                }}
+              >
+                <View style={{ position: "relative" }}>
+                  <StoryCover story={item} showTitle={false} />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: "absolute",
+                      right: space.sm,
+                      bottom: space.sm,
+                      width: 32,
+                      height: 32,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 16,
+                      backgroundColor: t.accent,
+                    }}
+                  >
+                    <Ionicons name="play" size={16} color={t.onAccent} />
+                  </View>
                 </View>
-              </View>
-              <CardHeader>
-                <CardTitle
-                  style={{
-                    color: t.cardTitle,
-                    fontSize: 16,
-                    lineHeight: 20,
-                    fontWeight: "600",
-                  }}
-                >
-                  {item.title}
-                </CardTitle>
-              </CardHeader>
-              <CardContent style={{ gap: space.xs }}>
-                <BText variant="caption" color={t.accent}>
-                  {formatRef(
-                    item.book,
-                    item.chapter,
-                    item.verseStart,
-                    item.verseEnd,
-                  )}
-                </BText>
-                <CardDescription style={{ color: t.inkSoft }}>
-                  {item.summary}
-                </CardDescription>
-              </CardContent>
-            </Card>
-          </View>
+                <CardHeader>
+                  <CardTitle
+                    accessibilityRole="header"
+                    style={{
+                      color: t.cardTitle,
+                      fontSize: 16,
+                      lineHeight: 20,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {item.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent style={{ gap: space.xs }}>
+                  <BText variant="caption" color={t.accent}>
+                    {formatRef(
+                      item.book,
+                      item.chapter,
+                      item.verseStart,
+                      item.verseEnd,
+                    )}
+                  </BText>
+                  <CardDescription style={{ color: t.inkSoft }}>
+                    {item.summary}
+                  </CardDescription>
+                </CardContent>
+              </Card>
+            </View>
           )
-        )}
+        }
       />
     </Screen>
   );

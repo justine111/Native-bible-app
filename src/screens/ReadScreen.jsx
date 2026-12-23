@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Alert, LayoutAnimation, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -12,6 +12,7 @@ import {
   ProgressBar,
   Row,
   Screen,
+  Segmented,
   Sheet,
   space,
   useTheme,
@@ -48,6 +49,10 @@ export default function ReadScreen({ navigation, route }) {
   const setPosition = useSettings((s) => s.setPosition);
   const setVersion = useSettings((s) => s.setVersion);
   const setFontScale = useSettings((s) => s.setFontScale);
+  const setReadingTheme = useSettings((s) => s.setReadingTheme);
+  const setScriptureFont = useSettings((s) => s.setScriptureFont);
+  const setLineSpacing = useSettings((s) => s.setLineSpacing);
+  const setParagraphMode = useSettings((s) => s.setParagraphMode);
   const setMiniPlayer = useMiniPlayer((s) => s.setPlayer);
   const clearMiniPlayer = useMiniPlayer((s) => s.clearPlayer);
   const miniPlayerOwner = "bible";
@@ -208,22 +213,35 @@ export default function ReadScreen({ navigation, route }) {
 
   const handleChapterScroll = useCallback((event) => {
     const collapsed = event.nativeEvent.contentOffset.y > 24;
-    setHeaderCollapsed((previous) => previous === collapsed ? previous : collapsed);
+    setHeaderCollapsed((previous) => {
+      if (previous === collapsed) return previous;
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      return collapsed;
+    });
   }, []);
 
   const headerActions = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <IconButton
+        icon="search-outline"
+        label="Search Scripture"
+        onPress={() => navigation.navigate('Search')}
+        color={t.ink}
+        size={20}
+      />
       <IconButton
         icon="git-compare-outline"
         label="Compare versions"
         onPress={() => navigation.navigate('Compare', { book, chapter, primaryVersion: version })}
         color={t.ink}
+        size={20}
       />
       <IconButton
         icon="text"
-        label="Text size"
+        label="Reader appearance"
         onPress={() => setSizeSheet(true)}
         color={t.ink}
+        size={20}
       />
       {narration.status === 'idle' ? (
         <Button
@@ -461,6 +479,15 @@ export default function ReadScreen({ navigation, route }) {
           });
           setTarget(null);
         }}
+        onCompare={() => {
+          navigation.navigate("Compare", {
+            book: target.book,
+            chapter: target.chapter,
+            verse: target.verse,
+            primaryVersion: version,
+          });
+          setTarget(null);
+        }}
         onOpenCrossReference={(reference) => {
           setTarget(null);
           navigation.navigate("Tabs", {
@@ -533,33 +560,91 @@ export default function ReadScreen({ navigation, route }) {
       <Sheet
         visible={sizeSheet}
         onClose={() => setSizeSheet(false)}
-        title="Text size"
+        title="Reader appearance"
       >
-        <View
-          style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
-        >
-          <Button
-            variant="soft"
-            label="Smaller"
-            onPress={() =>
-              setFontScale(
-                Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10),
-              )
-            }
-            style={{ flex: 1 }}
-          />
-          <BText variant="heading">{Math.round(fontScale * 100)}%</BText>
-          <Button
-            variant="soft"
-            label="Larger"
-            onPress={() =>
-              setFontScale(
-                Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10),
-              )
-            }
-            style={{ flex: 1 }}
-          />
-        </View>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.sm }}>
+          <View style={{ gap: space.xs }}>
+            <BText variant="label" soft>Text size</BText>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+              <Button
+                variant="soft"
+                label="Smaller"
+                onPress={() =>
+                  setFontScale(
+                    Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10),
+                  )
+                }
+                style={{ flex: 1 }}
+              />
+              <BText variant="heading" style={{ minWidth: 56, textAlign: "center" }}>
+                {Math.round(fontScale * 100)}%
+              </BText>
+              <Button
+                variant="soft"
+                label="Larger"
+                onPress={() =>
+                  setFontScale(
+                    Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10),
+                  )
+                }
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+
+          <View style={{ gap: space.xs }}>
+            <BText variant="label" soft>Reading theme</BText>
+            <Segmented
+              value={readingTheme}
+              onChange={setReadingTheme}
+              options={[
+                { value: "paper", label: "Paper" },
+                { value: "sepia", label: "Sepia" },
+                { value: "amoled", label: "AMOLED" },
+              ]}
+            />
+          </View>
+
+          <View style={{ gap: space.xs }}>
+            <BText variant="label" soft>Typeface</BText>
+            <Segmented
+              value={scriptureFont}
+              onChange={setScriptureFont}
+              options={[
+                { value: "literata", label: "Fraunces" },
+                { value: "serif", label: "Serif" },
+                { value: "sans", label: "Sans" },
+              ]}
+            />
+          </View>
+
+          <View style={{ gap: space.xs }}>
+            <BText variant="label" soft>Line spacing</BText>
+            <Segmented
+              value={lineSpacing <= 1.45 ? "compact" : lineSpacing >= 1.78 ? "relaxed" : "normal"}
+              onChange={(val) =>
+                setLineSpacing(val === "compact" ? 1.4 : val === "relaxed" ? 1.85 : 1.62)
+              }
+              options={[
+                { value: "compact", label: "Compact" },
+                { value: "normal", label: "Normal" },
+                { value: "relaxed", label: "Relaxed" },
+              ]}
+            />
+          </View>
+
+          <View style={{ gap: space.xs }}>
+            <BText variant="label" soft>Layout</BText>
+            <Segmented
+              value={paragraphMode ? "paragraph" : "verses"}
+              onChange={(val) => setParagraphMode(val === "paragraph")}
+              options={[
+                { value: "verses", label: "Verse by verse" },
+                { value: "paragraph", label: "Paragraph" },
+              ]}
+            />
+          </View>
+        </ScrollView>
       </Sheet>
     </Screen>
   );

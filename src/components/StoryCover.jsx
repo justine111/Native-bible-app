@@ -32,7 +32,12 @@ function hslToHex(hue, saturation, lightness) {
     .join("")}`;
 }
 
-export default function StoryCover({ story, aspectRatio = 1.7, compact = false }) {
+export default function StoryCover({
+  story,
+  aspectRatio = 1.7,
+  compact = false,
+  showTitle = true,
+}) {
   const seed = hash(story.id);
   const hue = 190 + (seed % 170);
   const background = hslToHex(hue, 0.42, 0.22 + (Math.floor(seed / 360) % 4) * 0.02);
@@ -45,8 +50,8 @@ export default function StoryCover({ story, aspectRatio = 1.7, compact = false }
         width: "100%",
         aspectRatio,
         overflow: "hidden",
-        alignItems: "flex-start",
-        justifyContent: "space-between",
+        alignItems: showTitle ? "flex-start" : "center",
+        justifyContent: showTitle ? "space-between" : "center",
         padding: compact ? space.md : space.lg,
         backgroundColor: background,
       }}
@@ -64,22 +69,24 @@ export default function StoryCover({ story, aspectRatio = 1.7, compact = false }
         }}
       />
       <Ionicons name={icon} size={compact ? 24 : 34} color={accent} />
-      <BText
-        numberOfLines={2}
-        style={{
-          maxWidth: "90%",
-          color: "#FFFFFF",
-          fontFamily: fonts.heading,
-          fontSize: compact ? 14 : 21,
-          lineHeight: compact ? 18 : 26,
-          fontWeight: "600",
-          textShadowColor: "rgba(0,0,0,0.28)",
-          textShadowOffset: { width: 0, height: 1 },
-          textShadowRadius: 4,
-        }}
-      >
-        {story.title}
-      </BText>
+      {showTitle ? (
+        <BText
+          numberOfLines={2}
+          style={{
+            maxWidth: "90%",
+            color: "#FFFFFF",
+            fontFamily: fonts.heading,
+            fontSize: compact ? 14 : 21,
+            lineHeight: compact ? 18 : 26,
+            fontWeight: "600",
+            textShadowColor: "rgba(0,0,0,0.28)",
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 4,
+          }}
+        >
+          {story.title}
+        </BText>
+      ) : null}
     </View>
   );
 }

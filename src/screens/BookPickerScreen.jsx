@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import {
   BText,
   Button,
+  Field,
   IconButton,
   Row,
   Screen,
@@ -15,14 +17,26 @@ import {
   useTheme,
 } from '../beui';
 import { NT_BOOKS, OT_BOOKS } from '../data/books';
+import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 import { useSettings } from '../store/settings';
 
 export default function BookPickerScreen({ navigation }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
   const position = useSettings((s) => s.position);
   const setPosition = useSettings((s) => s.setPosition);
   const [testament, setTestament] = useState(position.book > 39 ? 'NT' : 'OT');
   const [picked, setPicked] = useState(null);
+  const [filter, setFilter] = useState('');
+
+  const allBooks = testament === 'OT' ? OT_BOOKS : NT_BOOKS;
+  const books = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return allBooks;
+    return [...OT_BOOKS, ...NT_BOOKS].filter(
+      (b) => b.name.toLowerCase().includes(q) || b.abbr.toLowerCase().includes(q),
+    );
+  }, [allBooks, filter]);
 
   const choose = (book, chapter) => {
     setPosition(book, chapter);
@@ -59,57 +73,71 @@ export default function BookPickerScreen({ navigation }) {
     return (
       <Screen>
         {header}
-        <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-          <Button icon="headset" label="Listen to whole book" onPress={listenToBook} />
-        </View>
-        <FlatList
-          key="chapters"
-          data={chapters}
-          numColumns={5}
-          keyExtractor={(n) => String(n)}
-          contentContainerStyle={{ padding: space.lg, gap: space.sm }}
-          columnWrapperStyle={{ gap: space.sm }}
-          renderItem={({ item }) => {
-            const current = position.book === picked.id && position.chapter === item;
-            return (
-              <Pressable
-                onPress={() => choose(picked.id, item)}
-                accessibilityRole="button"
-                accessibilityLabel={`${picked.name} chapter ${item}`}
-                style={{
-                  flex: 1,
-                  maxWidth: '20%',
-                  aspectRatio: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: radius.md,
-                  backgroundColor: current ? t.accent : t.surface,
-                  borderWidth: 1,
-                  borderColor: current ? t.accent : t.line,
-                }}
-              >
-                <BText variant="heading" color={current ? t.onAccent : t.ink}>
-                  {item}
-                </BText>
-              </Pressable>
-            );
-          }}
-        />
+        <Animated.View
+          key="chapter-grid"
+          entering={reducedMotion ? undefined : FadeIn.duration(200)}
+          style={{ flex: 1 }}
+        >
+          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+            <Button icon="headset" label="Listen to whole book" onPress={listenToBook} />
+          </View>
+          <FlatList
+            key="chapters"
+            data={chapters}
+            numColumns={5}
+            keyExtractor={(n) => String(n)}
+            contentContainerStyle={{ padding: space.lg, gap: space.sm }}
+            columnWrapperStyle={{ gap: space.sm }}
+            renderItem={({ item }) => {
+              const current = position.book === picked.id && position.chapter === item;
+              return (
+                <Pressable
+                  onPress={() => choose(picked.id, item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${picked.name} chapter ${item}`}
+                  style={{
+                    flex: 1,
+                    maxWidth: '20%',
+                    aspectRatio: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: radius.md,
+                    backgroundColor: current ? t.accent : t.surface,
+                    borderWidth: 1,
+                    borderColor: current ? t.accent : t.line,
+                  }}
+                >
+                  <BText variant="heading" color={current ? t.onAccent : t.ink}>
+                    {item}
+                  </BText>
+                </Pressable>
+              );
+            }}
+          />
+        </Animated.View>
       </Screen>
     );
   }
 
-  const books = testament === 'OT' ? OT_BOOKS : NT_BOOKS;
   return (
     <Screen>
       {header}
-      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-        <Tabs value={testament} onValueChange={setTestament} variant="segment">
-          <TabsList className="w-full" stretch>
-            <TabsTrigger value="OT">Old Testament</TabsTrigger>
-            <TabsTrigger value="NT">New Testament</TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm }}>
+        <Field
+          placeholder="Filter books (e.g. Psalms, John)"
+          value={filter}
+          onChangeText={setFilter}
+          autoCorrect={false}
+          style={{ minHeight: 42, paddingVertical: space.xs }}
+        />
+        {!filter.trim() ? (
+          <Tabs value={testament} onValueChange={setTestament} variant="segment">
+            <TabsList className="w-full" stretch>
+              <TabsTrigger value="OT">Old Testament</TabsTrigger>
+              <TabsTrigger value="NT">New Testament</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : null}
       </View>
       <FlatList
         key="books"

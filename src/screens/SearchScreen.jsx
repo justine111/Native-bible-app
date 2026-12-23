@@ -8,6 +8,7 @@ import {
   CardTitle,
   EmptyState,
   Field,
+  IconButton,
   Screen,
   Tabs,
   TabsList,
@@ -92,7 +93,15 @@ export default function SearchScreen({ navigation, route }) {
         contentContainerStyle={{ padding: space.lg, gap: space.md }}
         ListHeaderComponent={
           <View style={{ gap: space.md }}>
-            <BText variant="display">Search</BText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <IconButton
+                icon="chevron-back"
+                label="Back"
+                onPress={() => navigation.goBack()}
+                style={{ marginLeft: -8 }}
+              />
+              <BText variant="display">Search</BText>
+            </View>
             <Field
               placeholder="A word, a phrase, or a reference like John 3:16"
               value={query}

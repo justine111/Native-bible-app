@@ -1,11 +1,19 @@
 import React, { useId } from "react";
-import { ImageBackground, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { radius, useTheme } from "../beui";
 
-export default function PhotoHero({ source, children, style }) {
+export default function PhotoHero({
+  source,
+  children,
+  style,
+  variant = "card",
+}) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const background = variant === "background";
 
   return (
     <View
@@ -13,15 +21,20 @@ export default function PhotoHero({ source, children, style }) {
         {
           height: 300,
           overflow: "hidden",
-          borderRadius: radius.lg,
-          borderWidth: StyleSheet.hairlineWidth,
+          borderRadius: background ? 0 : radius.lg,
+          borderWidth: background ? 0 : StyleSheet.hairlineWidth,
           borderColor: t.line,
-          backgroundColor: t.surface,
+          backgroundColor: t.bg,
         },
         style,
       ]}
     >
-      <ImageBackground source={source} resizeMode="cover" style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
+        <Image
+          source={source}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFillObject}
+        />
         <Svg
           pointerEvents="none"
           width="100%"
@@ -30,17 +43,39 @@ export default function PhotoHero({ source, children, style }) {
         >
           <Defs>
             <LinearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#0D1530" stopOpacity="0.08" />
-              <Stop offset="38%" stopColor="#0D1530" stopOpacity="0.22" />
+              <Stop
+                offset="0%"
+                stopColor="#0D1530"
+                stopOpacity={background ? "0.28" : "0.08"}
+              />
+              <Stop
+                offset="38%"
+                stopColor="#0D1530"
+                stopOpacity={background ? "0.12" : "0.22"}
+              />
+              <Stop
+                offset="62%"
+                stopColor="#0D1530"
+                stopOpacity={background ? "0.3" : "0.51"}
+              />
               <Stop offset="100%" stopColor="#0D1530" stopOpacity="0.97" />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
         </Svg>
-        <View style={{ flex: 1, justifyContent: "flex-end", padding: 20, gap: 8 }}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "flex-end",
+            paddingHorizontal: 20,
+            paddingTop: background ? insets.top + 20 : 20,
+            paddingBottom: 20,
+            gap: 8,
+          }}
+        >
           {children}
         </View>
-      </ImageBackground>
+      </View>
     </View>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Share, View } from 'react-native';
+import { Pressable, ScrollView, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { BText, Button, Chip, HIGHLIGHTS, Sheet, fonts, space, useTheme } from '../beui';
+import { Ionicons } from '@expo/vector-icons';
+import { BText, Button, HIGHLIGHTS, Sheet, fonts, radius, space, useTheme } from '../beui';
 import { formatRef } from '../data/books';
 
 export default function VerseActionSheet({
@@ -20,6 +21,7 @@ export default function VerseActionSheet({
   onListen,
   onCreateImage,
   onProject,
+  onCompare,
   onOpenCrossReference,
 }) {
   const t = useTheme();
@@ -43,12 +45,21 @@ export default function VerseActionSheet({
   return (
     <Sheet visible onClose={onClose} title={ref}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.sm }}>
-        <BText
-          style={{ fontFamily: fonts.scripture, fontSize: 16, lineHeight: 25, marginBottom: space.lg }}
-          numberOfLines={5}
+        <View
+          style={{
+            borderLeftWidth: 3,
+            borderLeftColor: t.accent,
+            paddingLeft: space.md,
+            marginBottom: space.lg,
+          }}
         >
-          {target.text}
-        </BText>
+          <BText
+            style={{ fontFamily: fonts.scripture, fontSize: 16, lineHeight: 25 }}
+            numberOfLines={5}
+          >
+            {target.text}
+          </BText>
+        </View>
 
         {crossReferencesError ? (
           <BText variant="caption" color={t.danger} style={{ marginBottom: space.md }}>
@@ -56,7 +67,7 @@ export default function VerseActionSheet({
           </BText>
         ) : crossReferences.length ? (
           <View style={{ gap: space.xs, marginBottom: space.md }}>
-            <BText variant="label">Cross-references</BText>
+            <BText variant="label" soft>Cross-references</BText>
             {crossReferences.map((reference) => (
               <Button
                 key={`${reference.book}:${reference.chapter}:${reference.verse}`}
@@ -73,25 +84,64 @@ export default function VerseActionSheet({
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg }}>
-          {HIGHLIGHTS.map((h) => (
-            <Chip
-              key={h.id}
-              dot={h.color}
-              label={h.id[0].toUpperCase() + h.id.slice(1)}
-              selected={highlight === h.id}
-              onPress={() => onHighlight(highlight === h.id ? null : h.id)}
-            />
-          ))}
+        <View style={{ gap: space.xs, marginBottom: space.lg }}>
+          <BText variant="label" soft>Highlight</BText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
+            {HIGHLIGHTS.map((h) => {
+              const selected = highlight === h.id;
+              return (
+                <Pressable
+                  key={h.id}
+                  onPress={() => onHighlight(selected ? null : h.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${h.id} highlight`}
+                  accessibilityState={{ selected }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: h.color,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: selected ? 2.5 : 1,
+                    borderColor: selected ? t.ink : 'rgba(0,0,0,0.12)',
+                  }}
+                >
+                  {selected ? <Ionicons name="checkmark" size={18} color="#14213B" /> : null}
+                </Pressable>
+              );
+            })}
+            {highlight ? (
+              <Pressable
+                onPress={() => onHighlight(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Remove highlight"
+                style={{
+                  height: 36,
+                  paddingHorizontal: 12,
+                  borderRadius: radius.pill,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <BText variant="caption" soft>Clear</BText>
+              </Pressable>
+            ) : null}
+          </ScrollView>
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Button small variant="soft" icon="headset" label="Listen from here" onPress={onListen} />
+          {onCompare ? (
+            <Button small variant="soft" icon="git-compare-outline" label="Compare" onPress={onCompare} />
+          ) : null}
           <Button
             small
             variant="soft"
             icon={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            label={bookmarked ? 'Remove bookmark' : 'Bookmark'}
+            label={bookmarked ? 'Bookmarked' : 'Bookmark'}
             onPress={onBookmark}
           />
           <Button small variant="soft" icon="create-outline" label="Add note" onPress={onNote} />
@@ -99,7 +149,7 @@ export default function VerseActionSheet({
             small
             variant="soft"
             icon={memorized ? 'school' : 'school-outline'}
-            label={memorized ? 'Remove memory verse' : 'Memorize'}
+            label={memorized ? 'Memorized' : 'Memorize'}
             onPress={onMemorize}
           />
           <Button small variant="soft" icon="image-outline" label="Verse image" onPress={onCreateImage} />

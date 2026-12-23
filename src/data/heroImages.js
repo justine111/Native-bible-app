@@ -5,6 +5,15 @@ const HERO_IMAGES = [
   require("../../assets/img/hero-book.jpg"),
 ];
 
+const STORIES_HERO_IMAGES = {
+  OT: require("../../assets/img/hero-mountains.jpg"),
+  NT: require("../../assets/img/hero-dawn.jpg"),
+};
+
+export function getStoriesHeroImage(testament) {
+  return testament === "OT" ? STORIES_HERO_IMAGES.OT : STORIES_HERO_IMAGES.NT;
+}
+
 export function getStoryHeroImage(storyId) {
   let seed = 0;
   for (let index = 0; index < storyId.length; index += 1) {

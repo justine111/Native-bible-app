@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -9,8 +9,18 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
+import { EASE_OUT, SPRING_PRESS } from "../styles/motion";
 import { fonts, radius, space, useTheme } from "./theme";
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const VARIANTS = {
   display: {
@@ -154,9 +164,21 @@ export function IconButton({
   style,
 }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={() => {
+        if (!reducedMotion && !disabled) scale.value = withSpring(0.9, SPRING_PRESS);
+      }}
+      onPressOut={() => {
+        if (!reducedMotion) scale.value = withSpring(1, SPRING_PRESS);
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label || icon}
@@ -175,6 +197,7 @@ export function IconButton({
               : "transparent",
           opacity: disabled ? 0.35 : 1,
         },
+        animStyle,
         style,
       ]}
     >
@@ -183,7 +206,7 @@ export function IconButton({
         size={size}
         color={color || (active ? t.accent : t.ink)}
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -198,13 +221,27 @@ export function Button({
   style,
 }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   const solid = variant === "solid";
   const soft = variant === "soft";
   const bg = solid ? t.accent : soft ? t.surfaceAlt : "transparent";
   const fg = solid ? t.onAccent : soft ? t.ink : t.inkSoft;
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={() => {
+        if (!reducedMotion && !disabled && !loading) {
+          scale.value = withSpring(0.96, SPRING_PRESS);
+        }
+      }}
+      onPressOut={() => {
+        if (!reducedMotion) scale.value = withSpring(1, SPRING_PRESS);
+      }}
       disabled={disabled || loading}
       accessibilityRole="button"
       style={({ pressed }) => [
@@ -217,8 +254,9 @@ export function Button({
           paddingHorizontal: small ? 14 : 20,
           borderRadius: radius.pill,
           backgroundColor: bg,
-          opacity: disabled ? 0.4 : pressed ? 0.8 : 1,
+          opacity: disabled ? 0.4 : pressed ? 0.88 : 1,
         },
+        animStyle,
         style,
       ]}
     >
@@ -234,15 +272,27 @@ export function Button({
           </BText>
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 export function Chip({ label, selected, onPress, dot, style }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={() => {
+        if (!reducedMotion) scale.value = withSpring(0.95, SPRING_PRESS);
+      }}
+      onPressOut={() => {
+        if (!reducedMotion) scale.value = withSpring(1, SPRING_PRESS);
+      }}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       style={[
@@ -257,6 +307,7 @@ export function Chip({ label, selected, onPress, dot, style }) {
           borderColor: selected ? t.accent : t.line,
           backgroundColor: selected ? t.accentSoft : "transparent",
         },
+        animStyle,
         style,
       ]}
     >
@@ -273,7 +324,7 @@ export function Chip({ label, selected, onPress, dot, style }) {
       <BText variant="label" color={selected ? t.accent : t.ink}>
         {label}
       </BText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -363,6 +414,20 @@ export function Divider({ style }) {
 
 export function ProgressBar({ value = 0, style }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
+  const clamped = Math.max(0, Math.min(1, value));
+  const progress = useSharedValue(clamped);
+
+  useEffect(() => {
+    progress.value = reducedMotion
+      ? clamped
+      : withTiming(clamped, { duration: 240, easing: EASE_OUT });
+  }, [clamped, progress, reducedMotion]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
+  }));
+
   return (
     <View
       style={[
@@ -375,12 +440,14 @@ export function ProgressBar({ value = 0, style }) {
         style,
       ]}
     >
-      <View
-        style={{
-          height: 4,
-          width: `${Math.max(0, Math.min(1, value)) * 100}%`,
-          backgroundColor: t.accent,
-        }}
+      <Animated.View
+        style={[
+          {
+            height: 4,
+            backgroundColor: t.accent,
+          },
+          fillStyle,
+        ]}
       />
     </View>
   );
@@ -434,44 +501,97 @@ export function Field({ style, inputStyle, multiline, ...rest }) {
 export function Sheet({ visible, onClose, title, children }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotionPreference();
+  const [mounted, setMounted] = useState(!!visible);
+  const progress = useSharedValue(visible ? 1 : 0);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      progress.value = reducedMotion
+        ? 1
+        : withSpring(1, { stiffness: 360, damping: 34, mass: 0.75 });
+      return undefined;
+    }
+    if (!mounted) return undefined;
+    if (reducedMotion) {
+      progress.value = 0;
+      setMounted(false);
+      return undefined;
+    }
+    progress.value = withTiming(0, { duration: 190, easing: EASE_OUT });
+    const timer = setTimeout(() => setMounted(false), 195);
+    return () => clearTimeout(timer);
+  }, [visible, mounted, reducedMotion, progress]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progress.value) * 320 }],
+    opacity: 0.25 + 0.75 * progress.value,
+  }));
+
+  if (!mounted) return null;
+
   return (
     <Modal
-      visible={visible}
+      visible={mounted}
       transparent
-      animationType="slide"
+      animationType="none"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable
-        style={{ flex: 1, backgroundColor: t.scrim }}
-        onPress={onClose}
-      />
-      <View
-        style={{
-          backgroundColor: t.surface,
-          borderTopLeftRadius: radius.lg,
-          borderTopRightRadius: radius.lg,
-          paddingTop: space.md,
-          paddingBottom: insets.bottom + space.lg,
-          paddingHorizontal: space.lg,
-          maxHeight: "85%",
-        }}
-      >
-        <View
-          style={{
-            alignSelf: "center",
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: t.line,
-            marginBottom: space.md,
-          }}
-        />
-        {title ? (
-          <BText variant="title" style={{ marginBottom: space.md }}>
-            {title}
-          </BText>
-        ) : null}
-        {children}
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: t.scrim,
+            },
+            backdropStyle,
+          ]}
+        >
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+        </Animated.View>
+        <Animated.View
+          style={[
+            {
+              backgroundColor: t.surface,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
+              borderTopWidth: 1,
+              borderColor: t.line,
+              paddingTop: space.md,
+              paddingBottom: insets.bottom + space.lg,
+              paddingHorizontal: space.lg,
+              maxHeight: "88%",
+            },
+            sheetStyle,
+          ]}
+        >
+          <View
+            style={{
+              alignSelf: "center",
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: t.line,
+              marginBottom: space.md,
+            }}
+          />
+          {title ? (
+            <BText variant="title" style={{ marginBottom: space.md }}>
+              {title}
+            </BText>
+          ) : null}
+          {children}
+        </Animated.View>
       </View>
     </Modal>
   );

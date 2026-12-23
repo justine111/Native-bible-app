@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from "react";
-import { FlatList, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, FlatList, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
@@ -12,13 +13,16 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Field,
   IconButton,
   Screen,
+  Sheet,
   Tabs,
   TabsList,
   TabsTrigger,
   fonts,
   highlightFill,
+  radius,
   space,
   useTheme,
 } from "../beui";
@@ -31,15 +35,28 @@ import {
   toggleBookmark,
 } from "../db/queries";
 import { useSettings } from "../store/settings";
+import { useVigilStore } from "../store/vigil";
 
-export default function SavedScreen({ navigation }) {
+export default function SavedScreen({ navigation, route }) {
   const t = useTheme();
   const version = useSettings((s) => s.version);
-  const [tab, setTab] = useState("notes");
+  const prayers = useVigilStore((s) => s.prayers);
+  const addPrayer = useVigilStore((s) => s.addPrayer);
+  const togglePrayerAnswered = useVigilStore((s) => s.togglePrayerAnswered);
+  const deletePrayer = useVigilStore((s) => s.deletePrayer);
+
+  const [tab, setTab] = useState(route.params?.tab || "prayers");
   const [notes, setNotes] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
   const [highlights, setHighlights] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [prayerSheet, setPrayerSheet] = useState(false);
+  const [prayerTitle, setPrayerTitle] = useState("");
+  const [prayerBody, setPrayerBody] = useState("");
+
+  useEffect(() => {
+    if (route.params?.tab) setTab(route.params.tab);
+  }, [route.params?.tab]);
 
   const load = useCallback(async () => {
     const [n, b, h] = await Promise.all([
@@ -65,10 +82,16 @@ export default function SavedScreen({ navigation }) {
     });
 
   let data = notes;
+  if (tab === "prayers") data = prayers;
   if (tab === "bookmarks") data = bookmarks;
   if (tab === "highlights") data = highlights;
 
   const empty = {
+    prayers: [
+      "heart-outline",
+      "No prayers yet",
+      "Record a prayer request and mark it answered in sage when God moves.",
+    ],
     notes: [
       "create-outline",
       "No notes yet",
@@ -87,6 +110,87 @@ export default function SavedScreen({ navigation }) {
   }[tab];
 
   const renderItem = ({ item }) => {
+    if (tab === "prayers") {
+      const answered = !!item.answered;
+      return (
+        <Card
+          size="compact"
+          variant={answered ? "muted" : "outlined"}
+          style={
+            answered
+              ? {
+                  borderWidth: 1,
+                  borderColor: t.secondary,
+                }
+              : undefined
+          }
+        >
+          <CardHeader>
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                {answered ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: radius.pill,
+                      backgroundColor: t.mode === "dark" ? "rgba(159,209,182,0.16)" : "rgba(64,129,106,0.14)",
+                    }}
+                  >
+                    <Ionicons name="checkmark-circle" size={13} color={t.secondary} />
+                    <BText variant="caption" color={t.secondary} style={{ fontFamily: fonts.uiSemibold, fontSize: 11 }}>
+                      Answered
+                    </BText>
+                  </View>
+                ) : null}
+              </View>
+              <CardTitle>{item.title}</CardTitle>
+            </View>
+            <CardAction>
+              <IconButton
+                icon={answered ? "checkmark-circle" : "checkmark-circle-outline"}
+                label={answered ? "Mark active" : "Mark answered"}
+                color={answered ? t.secondary : t.inkSoft}
+                size={20}
+                onPress={() => togglePrayerAnswered(item.id)}
+              />
+            </CardAction>
+          </CardHeader>
+          {item.body ? (
+            <CardContent>
+              <CardDescription style={answered ? { color: t.ink } : undefined}>
+                {item.body}
+              </CardDescription>
+            </CardContent>
+          ) : null}
+          <CardFooter style={{ justifyContent: "space-between" }}>
+            <Button
+              small
+              variant="ghost"
+              icon={answered ? "refresh-outline" : "checkmark-outline"}
+              label={answered ? "Reopen prayer" : "Mark answered"}
+              onPress={() => togglePrayerAnswered(item.id)}
+              style={{ paddingHorizontal: 0 }}
+            />
+            <IconButton
+              icon="trash-outline"
+              label="Delete prayer"
+              color={t.inkSoft}
+              size={17}
+              onPress={() =>
+                Alert.alert("Delete prayer?", "This removes it from your prayer journal.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Delete", style: "destructive", onPress: () => deletePrayer(item.id) },
+                ])
+              }
+            />
+          </CardFooter>
+        </Card>
+      );
+    }
     if (tab === "notes") {
       const linked = item.book && item.chapter;
       return (
@@ -200,6 +304,13 @@ export default function SavedScreen({ navigation }) {
                   label="New note"
                   onPress={() => setEditing({})}
                 />
+              ) : tab === "prayers" ? (
+                <Button
+                  small
+                  icon="add"
+                  label="New prayer"
+                  onPress={() => setPrayerSheet(true)}
+                />
               ) : null}
             </View>
             <Tabs
@@ -208,6 +319,7 @@ export default function SavedScreen({ navigation }) {
               variant="segment"
             >
               <TabsList className="w-full" stretch>
+                <TabsTrigger value="prayers">Prayers</TabsTrigger>
                 <TabsTrigger value="notes">Notes</TabsTrigger>
                 <TabsTrigger value="bookmarks">Bookmarks</TabsTrigger>
                 <TabsTrigger value="highlights">Highlights</TabsTrigger>
@@ -229,6 +341,36 @@ export default function SavedScreen({ navigation }) {
           load();
         }}
       />
+      <Sheet
+        visible={prayerSheet}
+        onClose={() => setPrayerSheet(false)}
+        title="New prayer"
+      >
+        <View style={{ gap: space.md }}>
+          <Field
+            placeholder="Prayer title (e.g. Wisdom for today)"
+            value={prayerTitle}
+            onChangeText={setPrayerTitle}
+          />
+          <Field
+            placeholder="Write your prayer or request…"
+            value={prayerBody}
+            onChangeText={setPrayerBody}
+            multiline
+          />
+          <Button
+            icon="heart-outline"
+            label="Save prayer"
+            disabled={!prayerTitle.trim() && !prayerBody.trim()}
+            onPress={() => {
+              addPrayer(prayerTitle, prayerBody);
+              setPrayerTitle("");
+              setPrayerBody("");
+              setPrayerSheet(false);
+            }}
+          />
+        </View>
+      </Sheet>
     </Screen>
   );
 }

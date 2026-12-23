@@ -1,8 +1,10 @@
 import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { BText, Button, fonts, highlightFill, space, useTheme } from '../beui';
 import { getBook, stepChapter } from '../data/books';
+import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 
 const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, memorized, scale, lineSpacing, scriptureFont, inkColor, accentColor, onPress }) {
   const t = useTheme();
@@ -147,6 +149,7 @@ export default function ChapterView({
   onScroll,
 }) {
   const t = useTheme();
+  const reducedMotion = useReducedMotionPreference();
   const listRef = useRef(null);
   const readingColors = readingTheme === 'sepia'
     ? { background: t.mode === 'dark' ? '#241F17' : '#F3E8D2', ink: t.mode === 'dark' ? '#E9DCC6' : '#3D3328', accent: t.mode === 'dark' ? '#E6C98C' : '#805B2A' }
@@ -240,28 +243,34 @@ export default function ChapterView({
   );
 
   return (
-    <FlatList
-      ref={listRef}
-      data={listData}
-      keyExtractor={(item, index) => paragraphMode ? 'paragraph' : String(item.verse)}
-      renderItem={renderItem}
-      extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
-      ListHeaderComponent={
-        <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} backgroundColor={readingColors.background} inkColor={readingColors.ink} accentColor={readingColors.accent} />
-      }
-      ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} copyright={copyright} backgroundColor={readingColors.background} inkColor={readingColors.ink} />}
-      onScrollToIndexFailed={(info) => {
-        setTimeout(() => scrollTo(Math.min(info.index, paragraphMode ? 0 : verses.length - 1)), 120);
-      }}
-      onScroll={onScroll}
-      scrollEventThrottle={100}
-      initialNumToRender={20}
-      windowSize={9}
-      showsVerticalScrollIndicator={false}
-      style={{
-        flex: 1,
-        backgroundColor: readingColors.background,
-      }}
-    />
+    <Animated.View
+      key={`${book}:${chapter}`}
+      entering={reducedMotion ? undefined : FadeIn.duration(220)}
+      style={{ flex: 1, backgroundColor: readingColors.background }}
+    >
+      <FlatList
+        ref={listRef}
+        data={listData}
+        keyExtractor={(item, index) => paragraphMode ? 'paragraph' : String(item.verse)}
+        renderItem={renderItem}
+        extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
+        ListHeaderComponent={
+          <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} backgroundColor={readingColors.background} inkColor={readingColors.ink} accentColor={readingColors.accent} />
+        }
+        ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} copyright={copyright} backgroundColor={readingColors.background} inkColor={readingColors.ink} />}
+        onScrollToIndexFailed={(info) => {
+          setTimeout(() => scrollTo(Math.min(info.index, paragraphMode ? 0 : verses.length - 1)), 120);
+        }}
+        onScroll={onScroll}
+        scrollEventThrottle={100}
+        initialNumToRender={20}
+        windowSize={9}
+        showsVerticalScrollIndicator={false}
+        style={{
+          flex: 1,
+          backgroundColor: readingColors.background,
+        }}
+      />
+    </Animated.View>
   );
 }
