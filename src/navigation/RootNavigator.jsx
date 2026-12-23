@@ -1,10 +1,10 @@
 import React from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { View } from "react-native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { BottomTabBar, createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../beui";
+import { BText, IconButton, ProgressBar, fonts, space, useTheme } from "../beui";
 import BookPickerScreen from "../screens/BookPickerScreen";
 import CompareScreen from "../screens/CompareScreen";
 import ProjectorScreen from "../screens/ProjectorScreen";
@@ -16,12 +16,15 @@ import StoryMapScreen from "../screens/StoryMapScreen";
 import StoriesScreen from "../screens/StoriesScreen";
 import StoryScreen from "../screens/StoryScreen";
 import StudyScreen from "../screens/StudyScreen";
+import TodayScreen from "../screens/TodayScreen";
 import VerseCardScreen from "../screens/VerseCardScreen";
+import { useMiniPlayer } from "../store/miniPlayer";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 const TAB_ICONS = {
+  Today: ["sunny", "sunny-outline"],
   Bible: ["book", "book-outline"],
   Stories: ["film", "film-outline"],
   Search: ["search", "search-outline"],
@@ -30,12 +33,59 @@ const TAB_ICONS = {
   Settings: ["settings", "settings-outline"],
 };
 
+function MiniPlayer() {
+  const t = useTheme();
+  const player = useMiniPlayer((state) => state.player);
+  if (!player) return null;
+  const progress = player.index == null || player.index < 0 || !player.total
+    ? 0
+    : (player.index + 1) / player.total;
+
+  return (
+    <View style={{ backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
+      <ProgressBar value={progress} style={{ borderRadius: 0 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, paddingVertical: 2, gap: space.xs }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <BText variant="caption" numberOfLines={1}>{player.title}</BText>
+          <BText variant="caption" soft>
+            {player.status === "paused" ? "Paused" : "Listening"}
+            {player.index != null && player.index >= 0 ? ` · verse ${player.index + 1} of ${player.total}` : ""}
+            {player.remainingSeconds ? ` · ${Math.ceil(player.remainingSeconds / 60)}m left` : ""}
+          </BText>
+        </View>
+        <IconButton icon="timer-outline" label="Sleep timer" onPress={player.onSetTimer} size={19} />
+        <IconButton icon="play-skip-back" label="Previous verse" onPress={player.onPrev} size={19} />
+        <IconButton
+          icon={player.status === "playing" ? "pause-circle" : "play-circle"}
+          label={player.status === "playing" ? "Pause" : "Play"}
+          onPress={player.onToggle}
+          size={36}
+          color={t.accent}
+          style={{ width: 42, height: 42 }}
+        />
+        <IconButton icon="play-skip-forward" label="Next verse" onPress={player.onNext} size={19} />
+        <IconButton icon="close" label="Stop" onPress={player.onStop} size={19} />
+      </View>
+    </View>
+  );
+}
+
+function AppTabBar(props) {
+  return (
+    <View>
+      <MiniPlayer />
+      <BottomTabBar {...props} />
+    </View>
+  );
+}
+
 function Tabs() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
-      initialRouteName="Bible"
+      initialRouteName="Today"
+      tabBar={(props) => <AppTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarHideOnKeyboard: true,
@@ -53,6 +103,7 @@ function Tabs() {
         },
         tabBarLabelStyle: {
           fontSize: 11,
+          fontFamily: fonts.uiSemibold,
           fontWeight: "600",
           letterSpacing: 0.1,
           marginTop: 2,
@@ -77,6 +128,7 @@ function Tabs() {
         ),
       })}
     >
+      <Tab.Screen name="Today" component={TodayScreen} />
       <Tab.Screen name="Bible" component={ReadScreen} />
       <Tab.Screen name="Stories" component={StoriesScreen} />
       <Tab.Screen name="Search" component={SearchScreen} />

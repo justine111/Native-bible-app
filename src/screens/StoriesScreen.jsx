@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { FlatList, Image, Platform, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   BText,
@@ -18,12 +18,13 @@ import {
   useTheme,
 } from "../beui";
 import { formatRef } from "../data/books";
-import { getStoryVideoThumbnail, storiesByTestament } from "../data/stories";
-import { useSettings } from "../store/settings";
+import { storiesByTestament } from "../data/stories";
+import StoryCover from "../components/StoryCover";
+import PhotoHero from "../components/PhotoHero";
+import { getStoryHeroImage } from "../data/heroImages";
 
 export default function StoriesScreen({ navigation }) {
   const t = useTheme();
-  const allowOnlineContent = useSettings((state) => state.allowOnlineContent);
   const [testament, setTestament] = useState("OT");
   const [mode, setMode] = useState("stories");
   const [filter, setFilter] = useState("");
@@ -53,7 +54,13 @@ export default function StoriesScreen({ navigation }) {
         columnWrapperStyle={mode === "timeline" ? undefined : { gap: space.md }}
         ListHeaderComponent={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
-            <BText variant="display">Stories</BText>
+            <PhotoHero
+              source={getStoryHeroImage(testament === "OT" ? "stories-old-testament" : "stories-new-testament")}
+              style={{ height: 190 }}
+            >
+              <BText variant="display" color="#F4F1EA">Stories</BText>
+              <BText variant="caption" color="#E2E0DA">People, places, and promises across Scripture</BText>
+            </PhotoHero>
             <Tabs value={mode} onValueChange={setMode} variant="segment">
               <TabsList className="w-full" stretch>
                 <TabsTrigger value="stories">Stories</TabsTrigger>
@@ -129,82 +136,10 @@ export default function StoriesScreen({ navigation }) {
                 shadowOpacity: t.mode === "dark" ? 0.16 : 0.06,
                 shadowRadius: 10,
                 elevation: 2,
-                ...(Platform.OS === "web"
-                  ? { backgroundImage: t.cardGradient }
-                  : { experimental_backgroundImage: t.cardGradient }),
               }}
             >
               <View style={{ position: "relative" }}>
-                {allowOnlineContent && getStoryVideoThumbnail(item.id) ? (
-                  <Image
-                    source={{ uri: getStoryVideoThumbnail(item.id) }}
-                    resizeMode="cover"
-                    style={{
-                      width: "100%",
-                      aspectRatio: 1.7,
-                      borderTopLeftRadius: 23,
-                      borderTopRightRadius: 23,
-                      backgroundColor: t.surfaceAlt,
-                    }}
-                  />
-                ) : (
-                  <View
-                    style={{
-                      width: "100%",
-                      aspectRatio: 1.7,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: space.xs,
-                      overflow: "hidden",
-                      borderTopLeftRadius: 23,
-                      borderTopRightRadius: 23,
-                      backgroundColor: t.header,
-                    }}
-                  >
-                    <View
-                      style={{
-                        position: "absolute",
-                        width: 116,
-                        height: 116,
-                        borderRadius: 58,
-                        right: -34,
-                        top: -48,
-                        backgroundColor: "rgba(255,255,255,0.16)",
-                      }}
-                    />
-                    <View
-                      style={{
-                        position: "absolute",
-                        width: 84,
-                        height: 84,
-                        borderRadius: 42,
-                        left: -28,
-                        bottom: -42,
-                        backgroundColor: t.accentWarm,
-                        opacity: 0.3,
-                      }}
-                    />
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 18,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: "rgba(255,255,255,0.14)",
-                      }}
-                    >
-                      <Ionicons name="book-outline" size={25} color={t.accentWarm} />
-                    </View>
-                    <BText
-                      variant="caption"
-                      color="#FFFFFF"
-                      style={{ letterSpacing: 1.1, textTransform: "uppercase" }}
-                    >
-                      Scripture story
-                    </BText>
-                  </View>
-                )}
+                <StoryCover story={item} />
                 <View
                   pointerEvents="none"
                   style={{

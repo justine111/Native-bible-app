@@ -18,8 +18,10 @@ import NarrationBar from '../components/NarrationBar';
 import SleepTimerSheet from '../components/SleepTimerSheet';
 import StoryRegionMap from '../components/StoryRegionMap';
 import StoryVideo from '../components/StoryVideo';
+import PhotoHero from '../components/PhotoHero';
 import { formatRef } from '../data/books';
 import { getStory, STORIES } from '../data/stories';
+import { getStoryHeroImage } from '../data/heroImages';
 import { getStoryMapInfo } from '../data/storyMap';
 import { getChapterVerses, getTranslationAttribution } from '../db/queries';
 import { useNarration } from '../hooks/useNarration';
@@ -28,15 +30,22 @@ import { useVersionLoader } from '../hooks/useVersionLoader';
 import { useVersions } from '../hooks/useVersions';
 import { getYouVersionChapter } from '../services/youversion';
 import { useSettings } from '../store/settings';
+import { useMiniPlayer } from '../store/miniPlayer';
 
 export default function StoryScreen({ navigation, route }) {
   const t = useTheme();
   const story = getStory(route.params.id);
   const version = useSettings((s) => s.version);
   const fontScale = useSettings((s) => s.fontScale);
+  const lineSpacing = useSettings((s) => s.lineSpacing);
+  const scriptureFont = useSettings((s) => s.scriptureFont);
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
   const voiceLanguage = useSettings((s) => s.voiceLanguage);
+  const setLastStoryId = useSettings((s) => s.setLastStoryId);
+  const setMiniPlayer = useMiniPlayer((s) => s.setPlayer);
+  const clearMiniPlayer = useMiniPlayer((s) => s.clearPlayer);
+  const miniPlayerOwner = `story:${story ? story.id : route.params.id}`;
   const { versions } = useVersions();
   const versionLanguage = versions.find((item) => item.id === version)?.language;
   const loader = useVersionLoader(version);
@@ -47,6 +56,10 @@ export default function StoryScreen({ navigation, route }) {
   const [kidsMode, setKidsMode] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
   const [timerVisible, setTimerVisible] = useState(false);
+
+  useEffect(() => {
+    if (story) setLastStoryId(story.id);
+  }, [story, setLastStoryId]);
 
   useEffect(() => {
     if (!loader.ready || !story) return undefined;
@@ -90,9 +103,43 @@ export default function StoryScreen({ navigation, route }) {
     if (narration.status === 'idle') sleepTimer.cancel();
   }, [narration.status, sleepTimer.cancel]);
 
+  useEffect(() => {
+    if (narration.status === 'idle') {
+      clearMiniPlayer(miniPlayerOwner);
+      return;
+    }
+    setMiniPlayer({
+      status: narration.status,
+      index: narration.index,
+      total: passage.length,
+      title: story.title,
+      remainingSeconds: sleepTimer.remainingSeconds,
+      onSetTimer: () => setTimerVisible(true),
+      onToggle: () => {
+        if (narration.status === 'playing') narration.pause();
+        else narration.play();
+      },
+      onPrev: () => narration.skip(-1),
+      onNext: () => narration.skip(1),
+      onStop: narration.stop,
+    }, miniPlayerOwner);
+  }, [narration.status, narration.index, narration.play, narration.pause, narration.skip, narration.stop, passage.length, story, sleepTimer.remainingSeconds, setMiniPlayer, clearMiniPlayer, miniPlayerOwner]);
+
+  useEffect(() => () => clearMiniPlayer(miniPlayerOwner), [clearMiniPlayer, miniPlayerOwner]);
+
   if (!story) return null;
   const ref = formatRef(story.book, story.chapter, story.verseStart, story.verseEnd);
   const size = 18 * fontScale;
+  const scriptureFontFamily = scriptureFont === 'serif'
+    ? fonts.fallbackSerif
+    : scriptureFont === 'sans'
+      ? fonts.ui
+      : fonts.scripture;
+  const scriptureFontBold = scriptureFont === 'serif'
+    ? 'serif'
+    : scriptureFont === 'sans'
+      ? fonts.uiSemibold
+      : fonts.scriptureBold;
   const mapInfo = getStoryMapInfo(story);
   const quizChoices = [story, ...STORIES.filter((item) => item.id !== story.id && (item.book !== story.book || item.chapter !== story.chapter)).slice(0, 3)]
     .map((item) => ({ id: item.id, reference: formatRef(item.book, item.chapter, item.verseStart, item.verseEnd) }))
@@ -109,13 +156,15 @@ export default function StoryScreen({ navigation, route }) {
         <IconButton icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />
       </View>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.sm, gap: space.lg }}>
+        <PhotoHero source={getStoryHeroImage(story.id)} style={{ height: 290 }}>
+          <BText variant="caption" color="#F2C46D">{ref}</BText>
+          <BText variant="display" color="#F4F1EA" style={{ fontSize: 34, lineHeight: 42 }}>
+            {story.title}
+          </BText>
+        </PhotoHero>
         {!kidsMode ? <StoryVideo story={story} navigation={navigation} /> : null}
 
         <View style={{ gap: 4 }}>
-          <BText variant="display">{story.title}</BText>
-          <BText variant="label" color={t.accent}>
-            {ref}
-          </BText>
           <BText variant="body" soft style={{ marginTop: 4, fontSize: kidsMode ? 22 : undefined, lineHeight: kidsMode ? 34 : undefined }}>
             {story.summary}
           </BText>
@@ -123,7 +172,13 @@ export default function StoryScreen({ navigation, route }) {
 
         <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
           <Button
-            variant={kidsMode ? 'soft' : 'ghost'}
+            icon={narration.status === 'playing' ? 'pause' : 'headset'}
+            label={narration.status === 'playing' ? 'Pause' : narration.status === 'paused' ? 'Resume' : 'Listen'}
+            onPress={toggle}
+            disabled={!passage.length}
+          />
+          <Button
+            variant="ghost"
             icon="happy-outline"
             label={kidsMode ? 'Kids mode on' : 'Kids mode'}
             onPress={() => {
@@ -132,13 +187,7 @@ export default function StoryScreen({ navigation, route }) {
             }}
           />
           <Button
-            icon={narration.status === 'playing' ? 'pause' : 'headset'}
-            label={narration.status === 'playing' ? 'Pause' : narration.status === 'paused' ? 'Resume' : 'Listen to this story'}
-            onPress={toggle}
-            disabled={!passage.length}
-          />
-          <Button
-            variant="soft"
+            variant="ghost"
             icon="book-outline"
             label="Read the chapter"
             onPress={() =>
@@ -148,12 +197,14 @@ export default function StoryScreen({ navigation, route }) {
               })
             }
           />
-          <Button
-            variant="soft"
-            icon="map-outline"
-            label="Story map"
-            onPress={() => navigation.navigate('StoryMap', { id: story.id })}
-          />
+          {mapInfo.label !== 'Place not specified' ? (
+            <Button
+              variant="ghost"
+              icon="map-outline"
+              label="Story map"
+              onPress={() => navigation.navigate('StoryMap', { id: story.id })}
+            />
+          ) : null}
         </View>
 
         {kidsMode ? (
@@ -178,12 +229,14 @@ export default function StoryScreen({ navigation, route }) {
           </Card>
         ) : null}
 
-        <Card size="compact" variant="muted">
-          <CardHeader><CardTitle>Story map</CardTitle></CardHeader>
-          <CardContent style={{ gap: space.sm }}>
-            <StoryRegionMap mapInfo={mapInfo} />
-          </CardContent>
-        </Card>
+        {mapInfo.label !== 'Place not specified' ? (
+          <Card size="compact" variant="muted">
+            <CardHeader><CardTitle>Story map</CardTitle></CardHeader>
+            <CardContent style={{ gap: space.sm }}>
+              <StoryRegionMap mapInfo={mapInfo} />
+            </CardContent>
+          </Card>
+        ) : null}
 
         {!loader.ready ? (
           <View style={{ gap: space.sm }}>
@@ -208,14 +261,14 @@ export default function StoryScreen({ navigation, route }) {
                 <BText
                   key={v.verse}
                   style={{
-                    fontFamily: fonts.scripture,
+                    fontFamily: scriptureFontFamily,
                     fontSize: size,
-                    lineHeight: size * 1.62,
+                    lineHeight: size * lineSpacing,
                     backgroundColor: active ? t.accentSoft : 'transparent',
                   }}
                 >
                   <BText
-                    style={{ fontFamily: fonts.scriptureBold, fontSize: size * 0.62, color: t.accent }}
+                    style={{ fontFamily: scriptureFontBold, fontSize: size * 0.62, color: t.accent }}
                   >
                     {v.verse}
                     {'\u2002'}

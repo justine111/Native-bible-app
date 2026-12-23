@@ -137,8 +137,8 @@ export default function SavedScreen({ navigation }) {
         onPress={() => open(item.book, item.chapter, item.verse)}
         style={
           isHighlight
-            ? { backgroundColor: highlightFill(item.color, t.mode) }
-            : undefined
+            ? { backgroundColor: highlightFill(item.color, t.mode), gap: space.xs, paddingVertical: space.md }
+            : { gap: space.xs, paddingVertical: space.md }
         }
       >
         <CardHeader>

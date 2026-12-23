@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -9,25 +9,48 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { fonts, radius, space, useTheme } from "./theme";
 
 const VARIANTS = {
   display: {
+    fontFamily: fonts.display,
     fontSize: 32,
-    lineHeight: 38,
-    fontWeight: "700",
-    letterSpacing: -0.7,
-  },
-  title: {
-    fontSize: 23,
-    lineHeight: 30,
-    fontWeight: "700",
+    lineHeight: 42,
+    fontWeight: "500",
     letterSpacing: -0.4,
   },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: "600" },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: "400" },
-  caption: { fontSize: 13, lineHeight: 19, fontWeight: "400" },
-  label: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  title: {
+    fontFamily: fonts.heading,
+    fontSize: 23,
+    lineHeight: 32,
+    fontWeight: "600",
+    letterSpacing: -0.2,
+  },
+  heading: {
+    fontFamily: fonts.heading,
+    fontSize: 19,
+    lineHeight: 28,
+    fontWeight: "600",
+  },
+  body: {
+    fontFamily: fonts.ui,
+    fontSize: 16,
+    lineHeight: 26,
+    fontWeight: "400",
+  },
+  caption: {
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: "400",
+  },
+  label: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
 };
 
 export function BText({
@@ -57,6 +80,7 @@ export function BText({
 export function Screen({ children, style, edges = ["top"] }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const glowId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return (
     <View
       style={[
@@ -69,6 +93,20 @@ export function Screen({ children, style, edges = ["top"] }) {
         style,
       ]}
     >
+      <Svg
+        pointerEvents="none"
+        width="100%"
+        height="100%"
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+      >
+        <Defs>
+          <RadialGradient id={glowId} cx="92%" cy="5%" rx="78%" ry="58%">
+            <Stop offset="0%" stopColor={t.rose} stopOpacity="0.15" />
+            <Stop offset="100%" stopColor={t.rose} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${glowId})`} />
+      </Svg>
       {children}
     </View>
   );
@@ -79,7 +117,7 @@ export function Surface({ children, style, onPress, ...rest }) {
   const base = {
     backgroundColor: t.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 0.5,
     borderColor: t.line,
     padding: space.lg,
   };
@@ -162,8 +200,8 @@ export function Button({
   const t = useTheme();
   const solid = variant === "solid";
   const soft = variant === "soft";
-  const bg = solid ? t.accent : soft ? t.accentSoft : "transparent";
-  const fg = solid ? t.onAccent : t.accent;
+  const bg = solid ? t.accent : soft ? t.surfaceAlt : "transparent";
+  const fg = solid ? t.onAccent : soft ? t.ink : t.inkSoft;
   return (
     <Pressable
       onPress={onPress}
@@ -293,6 +331,7 @@ export function Row({ title, subtitle, right, icon, onPress, style }) {
           gap: space.md,
           paddingVertical: space.md,
           paddingHorizontal: space.lg,
+          borderRadius: radius.md,
           backgroundColor: pressed ? t.surfaceAlt : "transparent",
         },
         style,
@@ -382,6 +421,7 @@ export function Field({ style, inputStyle, multiline, ...rest }) {
           paddingHorizontal: space.lg,
           paddingVertical: space.md,
           fontSize: 16,
+          fontFamily: fonts.ui,
           minHeight: multiline ? 120 : 46,
         },
         style,

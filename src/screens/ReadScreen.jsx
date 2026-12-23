@@ -17,7 +17,6 @@ import {
   useTheme,
 } from "../beui";
 import ChapterView from "../components/ChapterView";
-import NarrationBar from "../components/NarrationBar";
 import NoteEditorSheet from "../components/NoteEditorSheet";
 import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
@@ -29,6 +28,7 @@ import { useSleepTimer } from "../hooks/useSleepTimer";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { useVersions } from "../hooks/useVersions";
 import { useSettings } from "../store/settings";
+import { useMiniPlayer } from "../store/miniPlayer";
 
 export default function ReadScreen({ navigation, route }) {
   const t = useTheme();
@@ -37,6 +37,10 @@ export default function ReadScreen({ navigation, route }) {
   const version = useSettings((s) => s.version);
   const position = useSettings((s) => s.position);
   const fontScale = useSettings((s) => s.fontScale);
+  const lineSpacing = useSettings((s) => s.lineSpacing);
+  const scriptureFont = useSettings((s) => s.scriptureFont);
+  const paragraphMode = useSettings((s) => s.paragraphMode);
+  const readingTheme = useSettings((s) => s.readingTheme);
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
   const voiceLanguage = useSettings((s) => s.voiceLanguage);
@@ -44,6 +48,9 @@ export default function ReadScreen({ navigation, route }) {
   const setPosition = useSettings((s) => s.setPosition);
   const setVersion = useSettings((s) => s.setVersion);
   const setFontScale = useSettings((s) => s.setFontScale);
+  const setMiniPlayer = useMiniPlayer((s) => s.setPlayer);
+  const clearMiniPlayer = useMiniPlayer((s) => s.clearPlayer);
+  const miniPlayerOwner = "bible";
 
   const { book, chapter } = position;
   const loader = useVersionLoader(version);
@@ -57,6 +64,7 @@ export default function ReadScreen({ navigation, route }) {
   const [noteDraft, setNoteDraft] = useState(null);
   const [versionSheet, setVersionSheet] = useState(false);
   const [sizeSheet, setSizeSheet] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const autoPlayRef = useRef(false);
   const bookPlaylistRef = useRef(null);
   const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
@@ -171,19 +179,75 @@ export default function ReadScreen({ navigation, route }) {
     [book, chapter],
   );
 
-  const toggleNarration = () => {
-    if (narration.status === "playing") narration.pause();
-    else narration.play();
-  };
+  useEffect(() => {
+    if (narration.status === "idle") {
+      clearMiniPlayer(miniPlayerOwner);
+      return undefined;
+    }
+    setMiniPlayer({
+      status: narration.status,
+      index: narration.index,
+      total: data.verses.length,
+      title,
+      remainingSeconds: sleepTimer.remainingSeconds,
+      onSetTimer: () => setTimerVisible(true),
+      onToggle: () => {
+        if (narration.status === "playing") narration.pause();
+        else narration.play();
+      },
+      onPrev: () => narration.skip(-1),
+      onNext: () => narration.skip(1),
+      onStop: () => {
+        bookPlaylistRef.current = null;
+        narration.stop();
+      },
+    }, miniPlayerOwner);
+  }, [narration.status, narration.index, narration.play, narration.pause, narration.skip, narration.stop, data.verses.length, title, sleepTimer.remainingSeconds, setTimerVisible, setMiniPlayer, clearMiniPlayer]);
+
+  useEffect(() => () => clearMiniPlayer(miniPlayerOwner), [clearMiniPlayer]);
+
+  const handleChapterScroll = useCallback((event) => {
+    const collapsed = event.nativeEvent.contentOffset.y > 24;
+    setHeaderCollapsed((previous) => previous === collapsed ? previous : collapsed);
+  }, []);
+
+  const headerActions = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <IconButton
+        icon="git-compare-outline"
+        label="Compare versions"
+        onPress={() => navigation.navigate('Compare', { book, chapter, primaryVersion: version })}
+        color={t.ink}
+      />
+      <IconButton
+        icon="text"
+        label="Text size"
+        onPress={() => setSizeSheet(true)}
+        color={t.ink}
+      />
+      {narration.status === 'idle' ? (
+        <Button
+          small
+          variant="soft"
+          icon="headset"
+          label="Listen"
+          onPress={narration.play}
+          disabled={!data.verses.length}
+        />
+      ) : null}
+    </View>
+  );
 
   const header = (
     <View
       style={{
         paddingHorizontal: space.lg,
-        paddingTop: space.sm,
-        paddingBottom: space.md,
+        paddingTop: headerCollapsed ? space.xs : space.sm,
+        paddingBottom: headerCollapsed ? space.xs : space.sm,
         gap: space.sm,
-        backgroundColor: t.header,
+        backgroundColor: t.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: t.line,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -193,69 +257,32 @@ export default function ReadScreen({ navigation, route }) {
           accessibilityLabel="Choose book and chapter"
           style={{ flex: 1, minWidth: 0 }}
         >
-          <BText
-            variant="caption"
-            color="#C4D3F8"
-            style={{ letterSpacing: 1.1, textTransform: "uppercase" }}
-          >
-            Reading
-          </BText>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <BText
-              variant="title"
-              color="#FFFFFF"
+              variant={headerCollapsed ? "label" : "title"}
               numberOfLines={1}
               style={{ flexShrink: 1 }}
             >
               {getBook(book).name} {chapter}
             </BText>
-            <Ionicons name="chevron-down" size={18} color="#D9E5FF" />
+            <Ionicons name="chevron-down" size={16} color={t.inkSoft} />
           </View>
         </Pressable>
         <Chip
           label={versionAbbr}
           selected
           onPress={() => setVersionSheet(true)}
-          style={{ borderColor: "transparent" }}
         />
+        {headerCollapsed ? headerActions : null}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <BText
-          variant="caption"
-          color="#C4D3F8"
-          numberOfLines={1}
-          style={{ flex: 1 }}
-        >
-          {versionInfo?.name || "Bible version"}
-        </BText>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <IconButton
-            icon="git-compare-outline"
-            label="Compare versions"
-            onPress={() => navigation.navigate("Compare", { book, chapter, primaryVersion: version })}
-            color="#FFFFFF"
-            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-          />
-          <IconButton
-            icon="text"
-            label="Text size"
-            onPress={() => setSizeSheet(true)}
-            color="#FFFFFF"
-            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-          />
-          {narration.status === "idle" ? (
-            <Button
-              small
-              variant="soft"
-              icon="headset"
-              label="Listen"
-              onPress={narration.play}
-              disabled={!data.verses.length}
-              style={{ backgroundColor: "#FFFFFF" }}
-            />
-          ) : null}
+      {!headerCollapsed ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <BText variant="caption" soft numberOfLines={1} style={{ flex: 1 }}>
+            {versionInfo?.name || "Bible version"}
+          </BText>
+          {headerActions}
         </View>
-      </View>
+      ) : null}
     </View>
   );
 
@@ -357,10 +384,15 @@ export default function ReadScreen({ navigation, route }) {
         memorizedVerses={data.memorizedVerses}
         noteVerses={data.noteVerses}
         fontScale={fontScale}
+        lineSpacing={lineSpacing}
+        scriptureFont={scriptureFont}
+        paragraphMode={paragraphMode}
+        readingTheme={readingTheme}
         currentIndex={narration.status === "idle" ? null : narration.index}
         focusVerse={focusVerse}
         onVersePress={onVersePress}
         onGoChapter={goChapter}
+        onScroll={handleChapterScroll}
       />
     );
   }
@@ -369,24 +401,6 @@ export default function ReadScreen({ navigation, route }) {
     <Screen>
       {header}
       {body}
-      {narration.status !== "idle" ? (
-        <NarrationBar
-          status={narration.status}
-          index={narration.index}
-          total={data.verses.length}
-          title={title}
-          remainingSeconds={sleepTimer.remainingSeconds}
-          onSetTimer={() => setTimerVisible(true)}
-          onToggle={toggleNarration}
-          onPrev={() => narration.skip(-1)}
-          onNext={() => narration.skip(1)}
-          onStop={() => {
-            bookPlaylistRef.current = null;
-            narration.stop();
-          }}
-        />
-      ) : null}
-
       <VerseActionSheet
         target={target}
         versionAbbr={versionAbbr}

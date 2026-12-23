@@ -33,6 +33,7 @@ import { useResolveClassNames } from "uniwind";
 import { useReducedMotionPreference } from "../../hooks/use-reduced-motion";
 import { type IconSource, renderIcon } from "../../primitives/render-icon";
 import { EASE_OUT, SPRING_SWAP } from "../../styles/motion";
+import { fonts } from "../../beui/theme";
 
 export type TabsVariant = "pill" | "segment" | "underline";
 /** Whether trigger icons show on every tab or only on the selected one. */
@@ -462,7 +463,11 @@ function TabLabel({
   className: string;
 }) {
   return typeof children === "string" || typeof children === "number" ? (
-    <Text numberOfLines={1} className={`text-sm font-medium ${className}`}>
+    <Text
+      numberOfLines={1}
+      className={`text-sm font-medium ${className}`}
+      style={{ fontFamily: fonts.uiMedium }}
+    >
       {children}
     </Text>
   ) : (

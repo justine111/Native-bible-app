@@ -1,7 +1,8 @@
-# Bible (Expo, JSX)
+# Versea (Expo, JSX)
 
 Bible app: offline Bible reading, stories, notes, highlights, bookmarks, study
-tools, local reminders, verse image sharing, and a projector view.
+tools, local reminders, verse image sharing, and a projector view. The Today tab
+opens with your last story, a daily verse, and shortcuts back to reading and plans.
 
 ## Run it
 
@@ -12,7 +13,7 @@ npx expo install expo-sqlite expo-asset expo-speech expo-font expo-document-pick
   expo-file-system expo-clipboard expo-linking expo-video expo-notifications expo-sharing \
   react-native-view-shot expo-keep-awake react-native-webview react-native-screens \
   react-native-safe-area-context @react-native-async-storage/async-storage \
-  @expo-google-fonts/literata @expo/vector-icons
+  @expo-google-fonts/fraunces @expo-google-fonts/plus-jakarta-sans @expo/vector-icons
 npm install zustand @react-navigation/native @react-navigation/native-stack \
   @react-navigation/bottom-tabs react-native-youtube-iframe
 npx expo start
@@ -70,6 +71,16 @@ The Study tab includes local spaced-repetition verse review, a catch-up Bible re
 and topic searches against the selected local version. Daily reminders are local notifications.
 Verse cards are rendered on-device before sharing. Notes, highlights, bookmarks, memory progress,
 and plan progress can be exported from Settings as Markdown or JSON.
+
+Reading preferences include paper, sepia, and AMOLED page themes, scripture fonts,
+line spacing, and flowing paragraph mode. Bible narration has a mini player above
+the tab bar so playback controls remain available while switching tabs.
+
+The dawn, mountain, dusk, and open-Scripture hero photographs are bundled locally
+from Unsplash (photo IDs `1470770841072-f978cf4d019e`,
+`1470252649378-9c29740c9fa8`, `1500534623283-312aade485b7`, and
+`1504052434569-70ad5836ab65`) and remain available offline under the
+[Unsplash License](https://unsplash.com/license).
 
 Cross-references can be imported from JSON with a `references` array. Each entry has `from` and
 `to` objects containing numeric `book`, `chapter`, and `verse` values, plus an optional `note`.

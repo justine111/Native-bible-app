@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   BText,
@@ -42,7 +43,7 @@ function verseHint(text, reveal) {
   }).join('');
 }
 
-export default function StudyScreen({ navigation }) {
+export default function StudyScreen({ navigation, route }) {
   const t = useTheme();
   const version = useSettings((state) => state.version);
   const onlineVersion = version.startsWith('yv:');
@@ -73,6 +74,10 @@ export default function StudyScreen({ navigation }) {
   useFocusEffect(useCallback(() => {
     refresh();
   }, [refresh]));
+
+  React.useEffect(() => {
+    if (route.params?.tab === 'plan') setTab('plan');
+  }, [route.params?.tab]);
 
   const openReading = (book, chapter, verse) => navigation.navigate('Tabs', {
     screen: 'Bible',
@@ -195,17 +200,62 @@ export default function StudyScreen({ navigation }) {
                   <CardContent style={{ gap: space.xs }}>
                     <BText variant="heading">{plan.completedCount} / {plan.totalCount} chapters</BText>
                     <BText variant="caption" soft>{plan.readings.length} chapters today · {plan.daysLeft} days remaining</BText>
+                    <View accessibilityLabel="Reading activity for the last seven days" style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm }}>
+                      {plan.readDays.map((day, index) => (
+                        <View key={`${day.accessibleLabel}:${index}`} accessibilityLabel={`${day.accessibleLabel}: ${day.read ? 'read' : 'not read'}`} style={{ alignItems: 'center', gap: space.xs }}>
+                          <View style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 15,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: day.read ? t.accent : t.surface,
+                            borderWidth: day.isToday ? 2 : 1,
+                            borderColor: day.isToday ? t.accentWarm : t.line,
+                          }}>
+                            {day.read ? <Ionicons name="checkmark" size={16} color={t.onAccent} /> : null}
+                          </View>
+                          <BText variant="caption" soft>{day.label}</BText>
+                        </View>
+                      ))}
+                    </View>
                   </CardContent>
                 </Card>
-                {plan.readings.length ? plan.readings.map((item) => (
-                  <Card key={`${item.book}:${item.chapter}`} size="compact">
-                    <CardHeader><CardTitle>{BOOKS[item.book - 1].name} {item.chapter}</CardTitle></CardHeader>
-                    <CardContent style={{ flexDirection: 'row', gap: space.sm }}>
-                      <Button small variant="soft" label="Read" onPress={() => openReading(item.book, item.chapter)} />
-                      <Button small label="Mark done" disabled={busy} onPress={() => finishChapter(item)} />
+                {plan.readings.length ? (
+                  <Card size="compact">
+                    <CardHeader><CardTitle>Today’s chapters</CardTitle></CardHeader>
+                    <CardContent style={{ gap: space.sm }}>
+                      {plan.readings.map((item, index) => (
+                        <View
+                          key={`${item.book}:${item.chapter}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: space.sm,
+                            paddingTop: index ? space.sm : 0,
+                            borderTopWidth: index ? 1 : 0,
+                            borderTopColor: t.line,
+                          }}
+                        >
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityLabel={`Mark ${BOOKS[item.book - 1].name} ${item.chapter} complete`}
+                            accessibilityState={{ checked: false, disabled: busy }}
+                            disabled={busy}
+                            onPress={() => finishChapter(item)}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}
+                          >
+                            <Ionicons name="ellipse-outline" size={22} color={t.inkSoft} />
+                            <BText variant="label" style={{ flex: 1 }}>
+                              {BOOKS[item.book - 1].name} {item.chapter}
+                            </BText>
+                          </Pressable>
+                          <Button small variant="ghost" label="Read" onPress={() => openReading(item.book, item.chapter)} />
+                        </View>
+                      ))}
                     </CardContent>
                   </Card>
-                )) : (
+                ) : (
                   <Card size="compact" variant="muted">
                     <CardContent><BText variant="heading">Plan complete</BText><BText variant="caption" soft>Congratulations on finishing the reading plan.</BText></CardContent>
                   </Card>

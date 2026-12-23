@@ -1,14 +1,51 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import YoutubePlayer from 'react-native-youtube-iframe';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { BText, Button, Field, Sheet, Surface, radius, space, useTheme } from '../beui';
-import { STORY_VIDEOS } from '../data/stories';
+import { getStoryVideoThumbnail, STORY_VIDEOS } from '../data/stories';
 import { getStoryVideo, setStoryVideo } from '../db/queries';
 import { useSettings } from '../store/settings';
 import { parseVideoSource } from '../utils/video';
+import StoryCover from './StoryCover';
 
-function FilePlayer({ url }) {
+function VideoPoster({ story, thumbnail, loading = true }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 2,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#111827',
+      }}
+    >
+      {thumbnail ? (
+        <Image source={{ uri: thumbnail }} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} />
+      ) : (
+        <StoryCover story={story} aspectRatio={16 / 9} />
+      )}
+      <View style={{ alignItems: 'center', gap: space.xs, padding: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.52)' }}>
+        {loading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Ionicons name="play-circle" size={36} color="#FFFFFF" />
+        )}
+        <BText variant="caption" color="#FFFFFF">{loading ? 'Loading video' : 'Tap play to begin'}</BText>
+      </View>
+    </View>
+  );
+}
+
+function FilePlayer({ url, story, thumbnail }) {
+  const [ready, setReady] = useState(false);
   const player = useVideoPlayer(url, (p) => {
     p.loop = false;
   });
@@ -18,21 +55,27 @@ function FilePlayer({ url }) {
   }, [player]);
 
   return (
-    <VideoView
-      player={player}
-      nativeControls
-      allowsFullscreen
-      style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: '#000' }}
-    />
+    <View style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: '#000', overflow: 'hidden' }}>
+      <VideoView
+        player={player}
+        nativeControls
+        allowsFullscreen
+        onFirstFrameRender={() => setReady(true)}
+        style={{ width: '100%', height: '100%' }}
+      />
+      {!ready ? <VideoPoster story={story} thumbnail={thumbnail} /> : null}
+    </View>
   );
 }
 
-function BibleProjectPlayer({ url }) {
+function BibleProjectPlayer({ url, story, thumbnail }) {
   const [videoUrl, setVideoUrl] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let alive = true;
+    setVideoUrl(null);
+    setError('');
 
     const loadVideo = async () => {
       try {
@@ -55,9 +98,10 @@ function BibleProjectPlayer({ url }) {
 
   if (error) {
     return (
-      <View style={{ alignItems: 'center', justifyContent: 'center', aspectRatio: 16 / 9, backgroundColor: '#000' }}>
-        <BText variant="caption" color="#fff" style={{ textAlign: 'center', paddingHorizontal: space.lg }}>
-          {error}
+      <View style={{ aspectRatio: 16 / 9, backgroundColor: '#000', overflow: 'hidden' }}>
+        <VideoPoster story={story} thumbnail={thumbnail} />
+        <BText variant="caption" color="#fff" style={{ position: 'absolute', left: space.md, right: space.md, bottom: space.md, textAlign: 'center', padding: space.sm, backgroundColor: 'rgba(0,0,0,0.7)' }}>
+          Could not load video: {error}
         </BText>
       </View>
     );
@@ -65,13 +109,13 @@ function BibleProjectPlayer({ url }) {
 
   if (!videoUrl) {
     return (
-      <View style={{ alignItems: 'center', justifyContent: 'center', aspectRatio: 16 / 9, backgroundColor: '#000' }}>
-        <ActivityIndicator color="#fff" />
+      <View style={{ aspectRatio: 16 / 9, overflow: 'hidden' }}>
+        <VideoPoster story={story} thumbnail={thumbnail} />
       </View>
     );
   }
 
-  return <FilePlayer url={videoUrl} />;
+  return <FilePlayer url={videoUrl} story={story} thumbnail={thumbnail} />;
 }
 
 export default function StoryVideo({ story, navigation }) {
@@ -101,6 +145,14 @@ export default function StoryVideo({ story, navigation }) {
   const blockedByPrivacy = isRemote && !allowOnlineContent;
   const parsed = blockedByPrivacy ? null : parsedSource;
   const playerWidth = width - space.lg * 2;
+  const thumbnail = allowOnlineContent ? getStoryVideoThumbnail(story.id) : null;
+  const [youtubeReady, setYoutubeReady] = useState(false);
+  const [youtubeStarted, setYoutubeStarted] = useState(false);
+
+  useEffect(() => {
+    setYoutubeReady(false);
+    setYoutubeStarted(false);
+  }, [story.id, parsed?.type, parsed?.id]);
 
   const findOnBibleProject = useCallback(() => {
     Linking.openURL('https://bibleproject.com/videos/');
@@ -146,11 +198,22 @@ export default function StoryVideo({ story, navigation }) {
       ) : parsed ? (
         <View style={{ borderRadius: radius.md, overflow: 'hidden' }}>
           {parsed.type === 'youtube' ? (
-            <YoutubePlayer height={Math.round((playerWidth * 9) / 16)} width={playerWidth} videoId={parsed.id} />
+            <View style={{ width: playerWidth, height: Math.round((playerWidth * 9) / 16) }}>
+              <YoutubePlayer
+                height={Math.round((playerWidth * 9) / 16)}
+                width={playerWidth}
+                videoId={parsed.id}
+                onReady={() => setYoutubeReady(true)}
+                onChangeState={(state) => {
+                  if (state === 'playing' || state === 'paused') setYoutubeStarted(true);
+                }}
+              />
+              {!youtubeStarted ? <VideoPoster story={story} thumbnail={thumbnail} loading={!youtubeReady} /> : null}
+            </View>
           ) : parsed.type === 'bibleproject' ? (
-            <BibleProjectPlayer url={parsed.url} />
+            <BibleProjectPlayer url={parsed.url} story={story} thumbnail={thumbnail} />
           ) : (
-            <FilePlayer url={parsed.url} />
+            <FilePlayer url={parsed.url} story={story} thumbnail={thumbnail} />
           )}
         </View>
       ) : (

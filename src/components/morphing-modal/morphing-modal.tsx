@@ -30,6 +30,7 @@ import { useReducedMotionPreference } from "../../hooks/use-reduced-motion";
 import { ArrowGlyph, CrossGlyph } from "../../primitives/agent-icons";
 import { Overlay } from "../../primitives/overlay";
 import { EASE_OUT } from "../../styles/motion";
+import { fonts } from "../../beui/theme";
 
 /** The card rising into place and settling, without overshoot. */
 const SPRING_OPEN = {
@@ -371,6 +372,7 @@ export function MorphingModalHeader({
         accessibilityRole="header"
         numberOfLines={1}
         className="flex-1 text-[20px] font-semibold text-foreground"
+        style={{ fontFamily: fonts.heading }}
       >
         {title}
       </Text>

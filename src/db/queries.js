@@ -251,6 +251,11 @@ export async function listCompletedPlanChapters() {
   return db.getAllAsync('SELECT book, chapter FROM reading_plan_done');
 }
 
+export async function listCompletedPlanActivity() {
+  const db = await getDb();
+  return db.getAllAsync('SELECT book, chapter, completed_at FROM reading_plan_done');
+}
+
 export async function setPlanChapterCompleted(book, chapter, completed) {
   const db = await getDb();
   if (completed) {

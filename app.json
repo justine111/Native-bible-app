@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bible",
+    "name": "Versea",
     "slug": "bible-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,7 +17,7 @@
       "package": "com.example.bibleapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/img/versea.png",
-        "backgroundColor": "#071B53"
+        "backgroundColor": "#0D1530"
       }
     },
     "plugins": [
@@ -33,7 +33,7 @@
           "image": "./assets/img/versea.png",
           "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#071B53"
+          "backgroundColor": "#0D1530"
         }
       ],
       "expo-sharing"

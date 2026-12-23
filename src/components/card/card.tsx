@@ -26,6 +26,7 @@ import Animated, {
 import { useResolveClassNames } from "uniwind";
 import { useReducedMotionPreference } from "../../hooks/use-reduced-motion";
 import { motion } from "../../styles/motion";
+import { fonts } from "../../beui/theme";
 
 export type CardVariant = "outlined" | "muted";
 export type CardSize = "default" | "compact";
@@ -39,11 +40,11 @@ const VARIANTS: Record<CardVariant, string> = {
 // The root owns the vertical padding and the gap between parts; each part pads
 // itself horizontally, so any part can be left out without others losing edges.
 const ROOT_SIZES: Record<CardSize, string> = {
-  default: "gap-6 py-6",
-  compact: "gap-4 py-4",
+  default: "gap-4 py-5",
+  compact: "gap-3 py-3",
 };
 const INSETS: Record<CardSize, string> = {
-  default: "px-6",
+  default: "px-5",
   compact: "px-4",
 };
 
@@ -92,6 +93,7 @@ export function Card({
   const animate = !reducedMotion && !disableAnimation;
   const interactive = onPress !== undefined;
   const { backgroundColor: ringColor } = useResolveClassNames("bg-primary");
+  const { borderColor } = useResolveClassNames("border-border");
 
   const scale = useSharedValue(1);
   const pressed = useSharedValue(0);
@@ -123,7 +125,7 @@ export function Card({
           {...(props as ViewProps)}
           ref={ref}
           className={surface}
-          style={style}
+          style={[{ borderWidth: StyleSheet.hairlineWidth, borderColor, elevation: 2 }, style]}
         >
           {children}
           {ring}
@@ -146,7 +148,7 @@ export function Card({
             disabled: disabled ?? false,
           }}
           className={surface}
-          style={style}
+          style={[{ borderWidth: StyleSheet.hairlineWidth, borderColor, elevation: 2 }, style]}
           onPress={onPress}
           onPressIn={(event) => {
             pressed.value = 1;
@@ -210,6 +212,7 @@ export function CardTitle({
       {...props}
       accessibilityRole={heading ? "header" : props.accessibilityRole}
       className={`text-[15px] leading-snug font-semibold text-foreground ${className}`}
+      style={[{ fontFamily: fonts.heading }, props.style]}
     />
   );
 }
@@ -222,6 +225,7 @@ export function CardDescription({
     <Text
       {...props}
       className={`text-sm leading-relaxed text-muted ${className}`}
+      style={[{ fontFamily: fonts.ui }, props.style]}
     />
   );
 }

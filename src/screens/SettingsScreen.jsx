@@ -43,6 +43,12 @@ const RATES = [
   [1.35, "Fast"],
 ];
 
+const languageName = (language) => {
+  const names = { en: "English", tl: "Tagalog", fil: "Filipino", ceb: "Cebuano" };
+  const code = String(language || "other").toLowerCase();
+  return names[code] || (code === "other" ? "Other languages" : code.toUpperCase());
+};
+
 function Section({ title, children }) {
   return (
     <View style={{ gap: space.sm }}>
@@ -85,6 +91,12 @@ export default function SettingsScreen() {
 
   const currentVoice = voices.find((v) => v.identifier === s.voiceId);
   const onlineVersions = versions.filter((v) => v.source === "youversion");
+  const versionsByLanguage = versions.reduce((groups, version) => {
+    const language = languageName(version.language);
+    if (!groups[language]) groups[language] = [];
+    groups[language].push(version);
+    return groups;
+  }, {});
   const esvAvailable = onlineVersions.some((v) =>
     /(?:^|\W)ESV(?:\W|$)/i.test(`${v.abbr} ${v.name}`),
   );
@@ -219,6 +231,67 @@ export default function SettingsScreen() {
           </View>
         </Section>
 
+        <Section title="Reading">
+          <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
+            <BText variant="label">Page theme</BText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              {[
+                ["paper", "Paper"],
+                ["sepia", "Sepia"],
+                ["amoled", "AMOLED"],
+              ].map(([value, label]) => (
+                <Chip
+                  key={value}
+                  label={label}
+                  selected={s.readingTheme === value}
+                  onPress={() => s.setReadingTheme(value)}
+                />
+              ))}
+            </View>
+            <BText variant="label" style={{ marginTop: space.sm }}>Scripture font</BText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              {[
+                ["literata", "Fraunces"],
+                ["serif", "Serif"],
+                ["sans", "Sans"],
+              ].map(([value, label]) => (
+                <Chip
+                  key={value}
+                  label={label}
+                  selected={s.scriptureFont === value}
+                  onPress={() => s.setScriptureFont(value)}
+                />
+              ))}
+            </View>
+            <BText variant="label" style={{ marginTop: space.sm }}>Line spacing</BText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              {[
+                [1.62, "Comfortable"],
+                [1.75, "Relaxed"],
+                [1.9, "Spacious"],
+              ].map(([value, label]) => (
+                <Chip
+                  key={value}
+                  label={label}
+                  selected={s.lineSpacing === value}
+                  onPress={() => s.setLineSpacing(value)}
+                />
+              ))}
+            </View>
+          </View>
+          <Row
+            title="Paragraph mode"
+            subtitle="Flow verses together for continuous reading."
+            right={
+              <Switch
+                value={s.paragraphMode}
+                onValueChange={s.setParagraphMode}
+                trackColor={{ true: t.accent }}
+              />
+            }
+          />
+        </Section>
+
         <Section title="Privacy">
           <Row
             title="Allow online content"
@@ -242,25 +315,36 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Bible version">
-          {versions.map((v) => (
-            <Row
-              key={v.id}
-              title={`${v.abbr}  ${v.name}`}
-              subtitle={`${v.note}${v.language ? ` · ${v.language}` : ""}${v.attribution ? ` · ${v.attribution}` : ""}`}
-              onPress={() => s.setVersion(v.id)}
-              right={
-                v.id === s.version ? (
-                  <Ionicons name="checkmark" size={20} color={t.accent} />
-                ) : v.source === "imported" ? (
-                  <Button
-                    small
-                    variant="ghost"
-                    label="Remove"
-                    onPress={() => confirmRemove(v)}
-                  />
-                ) : null
-              }
-            />
+          {Object.entries(versionsByLanguage).map(([language, languageVersions]) => (
+            <View key={language} style={{ gap: space.xs }}>
+              <BText variant="label" soft style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
+                {language}
+              </BText>
+              {languageVersions.map((v) => (
+                <Row
+                  key={v.id}
+                  title={`${v.abbr}  ${v.name}`}
+                  subtitle={[
+                    v.source === "youversion" ? "Online" : v.source === "imported" ? "Imported offline" : "Bundled offline",
+                    v.source === "bundled" ? v.note : null,
+                    v.attribution,
+                  ].filter(Boolean).join(" · ")}
+                  onPress={() => s.setVersion(v.id)}
+                  right={
+                    v.id === s.version ? (
+                      <Ionicons name="checkmark" size={20} color={t.accent} />
+                    ) : v.source === "imported" ? (
+                      <Button
+                        small
+                        variant="ghost"
+                        label="Remove"
+                        onPress={() => confirmRemove(v)}
+                      />
+                    ) : null
+                  }
+                />
+              ))}
+            </View>
           ))}
           {onlineError ? (
             <BText

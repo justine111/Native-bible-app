@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useColorScheme } from "react-native";
 
-// Scripture uses Literata; the interface uses the system sans for clear reading controls.
+// Fraunces styles scripture and display text; Plus Jakarta Sans handles controls.
 const light = {
   mode: "light",
   bg: "#F2F6FD",
@@ -10,34 +10,38 @@ const light = {
   ink: "#14213B",
   inkSoft: "#52627D",
   line: "#D5E0F2",
-  accent: "#09245F",
-  accentSoft: "#DDE9FF",
-  accentWarm: "#B8860B",
+  accent: "#8A641D",
+  accentSoft: "#F6E9C9",
+  accentWarm: "#F2C46D",
+  secondary: "#40816A",
+  rose: "#D68B9D",
   header: "#071B53",
   cardGradient: "linear-gradient(135deg, #DCE9FF 0%, #F2E2B8 100%)",
   onAccent: "#FFFFFF",
-  danger: "#B33D4A",
+  danger: "#B85F5A",
   scrim: "rgba(8,18,42,0.54)",
   cardTitle: "#10265B",
 };
 
 const dark = {
   mode: "dark",
-  bg: "#0D1425",
-  surface: "#151F36",
-  surfaceAlt: "#202E4D",
-  ink: "#EDF2FF",
-  inkSoft: "#A6B5D2",
-  line: "#2C3D60",
-  accent: "#9CB9FF",
-  accentSoft: "#20355F",
-  accentWarm: "#D6A62A",
-  header: "#142858",
-  cardGradient: "linear-gradient(135deg, #203E81 0%, #75611D 100%)",
-  onAccent: "#10204A",
-  danger: "#F18E9C",
-  scrim: "rgba(0,0,0,0.68)",
-  cardTitle: "#F1F4FF",
+  bg: "#0D1530",
+  surface: "#16204A",
+  surfaceAlt: "#1C2A58",
+  ink: "#F4F1EA",
+  inkSoft: "#A3ABC8",
+  line: "#2B3870",
+  accent: "#F2C46D",
+  accentSoft: "#3A3450",
+  accentWarm: "#F2C46D",
+  secondary: "#9FD1B6",
+  rose: "#D68B9D",
+  header: "#0D1530",
+  cardGradient: "linear-gradient(135deg, #16204A 0%, #211F4B 100%)",
+  onAccent: "#0D1530",
+  danger: "#F3A6A0",
+  scrim: "rgba(5,9,24,0.78)",
+  cardTitle: "#F4F1EA",
 };
 
 export const HIGHLIGHTS = [
@@ -57,12 +61,19 @@ export const highlightFill = (id, mode) => {
   return mode === "dark" ? `${h.color}55` : `${h.color}AA`;
 };
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
+export const space = { xs: 4, sm: 10, md: 14, lg: 20, xl: 24, xxl: 32 };
+export const radius = { sm: 10, md: 20, lg: 32, pill: 999 };
 
 export const fonts = {
-  scripture: "Literata_400Regular",
-  scriptureBold: "Literata_600SemiBold",
+  ui: "PlusJakartaSans_400Regular",
+  uiMedium: "PlusJakartaSans_500Medium",
+  uiSemibold: "PlusJakartaSans_600SemiBold",
+  uiBold: "PlusJakartaSans_700Bold",
+  display: "Fraunces_500Medium",
+  heading: "Fraunces_600SemiBold",
+  scripture: "Fraunces_400Regular",
+  scriptureItalic: "Fraunces_400Regular_Italic",
+  scriptureBold: "Fraunces_600SemiBold",
   fallbackSerif: "serif",
 };
 

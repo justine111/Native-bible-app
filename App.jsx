@@ -6,7 +6,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Literata_400Regular, Literata_600SemiBold } from '@expo-google-fonts/literata';
+import {
+  Fraunces_400Regular,
+  Fraunces_400Regular_Italic,
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+} from '@expo-google-fonts/fraunces';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { Uniwind } from 'uniwind';
 import { ThemeProvider, useTheme } from './src/beui';
 import RootNavigator from './src/navigation/RootNavigator';
@@ -51,7 +63,16 @@ function Shell() {
 export default function App() {
   const hydrated = useSettingsHydrated();
   const themeMode = useSettings((s) => s.themeMode);
-  const [fontsLoaded, fontError] = useFonts({ Literata_400Regular, Literata_600SemiBold });
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces_400Regular,
+    Fraunces_400Regular_Italic,
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
 
   useEffect(() => {
     SplashScreen.hideAsync();
@@ -59,7 +80,7 @@ export default function App() {
 
   if (!hydrated || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#071B53' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0D1530' }}>
         <StatusBar style="light" />
         <Image
           source={require('./assets/img/versea.png')}
@@ -67,8 +88,8 @@ export default function App() {
           style={{ width: 180, height: 180 }}
         />
         <ActivityIndicator color="#FFFFFF" style={{ marginTop: 24 }} />
-        <Text style={{ color: '#FFFFFF', fontSize: 16, marginTop: 16 }}>
-          Preparing your Bible...
+        <Text style={{ color: '#FFFFFF', fontFamily: 'PlusJakartaSans_500Medium', fontSize: 16, marginTop: 16 }}>
+          Preparing Versea...
         </Text>
       </View>
     );

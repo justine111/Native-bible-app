@@ -9,8 +9,13 @@ export const useSettings = create(
     (set) => ({
       version: DEFAULT_VERSION,
       position: { book: 43, chapter: 1 }, // last place read
+      lastStoryId: null,
       fontScale: 1,
-      themeMode: 'system', // 'system' | 'light' | 'dark'
+      themeMode: 'dark', // 'system' | 'light' | 'dark'
+      readingTheme: 'paper',
+      scriptureFont: 'literata',
+      lineSpacing: 1.62,
+      paragraphMode: false,
       speechRate: 0.95,
       voiceId: null,
       voiceLanguage: null,
@@ -20,8 +25,13 @@ export const useSettings = create(
 
       setVersion: (version) => set({ version }),
       setPosition: (book, chapter) => set({ position: { book, chapter } }),
+      setLastStoryId: (lastStoryId) => set({ lastStoryId }),
       setFontScale: (fontScale) => set({ fontScale }),
       setThemeMode: (themeMode) => set({ themeMode }),
+      setReadingTheme: (readingTheme) => set({ readingTheme }),
+      setScriptureFont: (scriptureFont) => set({ scriptureFont }),
+      setLineSpacing: (lineSpacing) => set({ lineSpacing }),
+      setParagraphMode: (paragraphMode) => set({ paragraphMode }),
       setSpeechRate: (speechRate) => set({ speechRate }),
       setVoiceId: (voiceId) => set({ voiceId }),
       setVoiceLanguage: (voiceLanguage) => set({ voiceLanguage }),
