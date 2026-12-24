@@ -1,5 +1,5 @@
 import './global.css';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,7 +24,6 @@ import { ThemeProvider, useTheme } from './src/beui';
 import RootNavigator from './src/navigation/RootNavigator';
 import { useSettings, useSettingsHydrated } from './src/store/settings';
 
-SplashScreen.preventAutoHideAsync();
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -61,6 +60,7 @@ function Shell() {
 }
 
 export default function App() {
+  const [splashPrevented, setSplashPrevented] = useState(false);
   const hydrated = useSettingsHydrated();
   const themeMode = useSettings((s) => s.themeMode);
   const [fontsLoaded, fontError] = useFonts({
@@ -73,12 +73,34 @@ export default function App() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+  const appReady = hydrated && (fontsLoaded || fontError);
 
   useEffect(() => {
-    SplashScreen.hideAsync();
+    let alive = true;
+    SplashScreen.preventAutoHideAsync()
+      .then(() => {
+        if (alive) setSplashPrevented(true);
+      })
+      .catch((error) => {
+        console.warn('Could not keep the splash screen visible.', error);
+        if (alive) setSplashPrevented(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  if (!hydrated || (!fontsLoaded && !fontError)) {
+  useEffect(() => {
+    if (!splashPrevented || !appReady) return undefined;
+    const frame = requestAnimationFrame(() => {
+      SplashScreen.hideAsync().catch((error) => {
+        console.warn('Could not hide the splash screen.', error);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [appReady, splashPrevented]);
+
+  if (!appReady) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#06133C' }}>
         <StatusBar style="light" />

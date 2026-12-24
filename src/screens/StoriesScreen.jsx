@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { FlatList, ScrollView, TextInput, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   BText,
@@ -11,19 +18,94 @@ import {
   Chip,
   EmptyState,
   fonts,
-  IconButton,
   Screen,
+  radius,
   space,
   useTheme,
 } from "../beui";
+import { IconButton } from "../components/vui";
 import { formatRef } from "../data/books";
-import { storiesByTestament } from "../data/stories";
+import { getStoryVideoThumbnail, storiesByTestament } from "../data/stories";
+import { useSettings } from "../store/settings";
 import StoryCover from "../components/StoryCover";
 import PhotoHero from "../components/PhotoHero";
 import { getStoriesHeroImage } from "../data/heroImages";
 
+// One story in the two-column grid. Every card has the same height: the image is
+// 16:9 and fills the full card width, and the text block has fixed line counts.
+function StoryGridCard({ item, cardWidth, allowOnlineContent, onPress }) {
+  const t = useTheme();
+  const thumbnail = allowOnlineContent ? getStoryVideoThumbnail(item.id) : null;
+  const reference = formatRef(item.book, item.chapter, item.verseStart, item.verseEnd);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}. ${reference}`}
+      style={({ pressed }) => ({
+        width: cardWidth,
+        overflow: "hidden",
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: t.line,
+        backgroundColor: pressed ? t.surfaceAlt : t.surface,
+        shadowColor: t.ink,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: t.mode === "dark" ? 0.16 : 0.06,
+        shadowRadius: 10,
+        elevation: 2,
+      })}
+    >
+      <View style={{ width: "100%" }}>
+        <StoryCover story={item} showTitle={false} aspectRatio={16 / 9} thumbnail={thumbnail} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            right: space.sm,
+            bottom: space.sm,
+            width: 32,
+            height: 32,
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: 16,
+            backgroundColor: t.accent,
+          }}
+        >
+          <Ionicons name="play" size={16} color={t.onAccent} />
+        </View>
+      </View>
+      <View style={{ padding: space.md, gap: 4 }}>
+        <BText
+          accessibilityRole="header"
+          numberOfLines={2}
+          style={{
+            minHeight: 40,
+            fontFamily: fonts.heading,
+            fontSize: 16,
+            lineHeight: 20,
+            fontWeight: "600",
+            color: t.cardTitle || t.ink,
+          }}
+        >
+          {item.title}
+        </BText>
+        <BText variant="caption" color={t.accent} numberOfLines={1}>
+          {reference}
+        </BText>
+        <BText variant="caption" soft numberOfLines={3} style={{ minHeight: 54, lineHeight: 18 }}>
+          {item.summary}
+        </BText>
+      </View>
+    </Pressable>
+  );
+}
+
 export default function StoriesScreen({ navigation }) {
   const t = useTheme();
+  const { width } = useWindowDimensions();
+  const allowOnlineContent = useSettings((state) => state.allowOnlineContent);
+  const cardWidth = Math.floor((width - space.lg * 2 - space.md) / 2);
   const [testament, setTestament] = useState("OT");
   const [mode, setMode] = useState("stories");
   const [filter, setFilter] = useState("");
@@ -220,72 +302,12 @@ export default function StoriesScreen({ navigation }) {
               </Card>
             </View>
           ) : (
-            <View style={{ width: "48%", minWidth: 0, paddingVertical: 0.2 }}>
-              <Card
-                accessibilityRole="button"
-                onPress={() => navigation.navigate("Story", { id: item.id })}
-                size="compact"
-                style={{
-                  backgroundColor: t.surface,
-                  borderColor: t.line,
-                  paddingTop: 0,
-                  paddingBottom: space.md,
-                  gap: space.sm,
-                  shadowColor: t.ink,
-                  shadowOffset: { width: 0, height: 3 },
-                  shadowOpacity: t.mode === "dark" ? 0.16 : 0.06,
-                  shadowRadius: 10,
-                  elevation: 2,
-                  overflow: "hidden",
-                }}
-              >
-                <View style={{ position: "relative" }}>
-                  <StoryCover story={item} showTitle={false} />
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: "absolute",
-                      right: space.sm,
-                      bottom: space.sm,
-                      width: 32,
-                      height: 32,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      borderRadius: 16,
-                      backgroundColor: t.accent,
-                    }}
-                  >
-                    <Ionicons name="play" size={16} color={t.onAccent} />
-                  </View>
-                </View>
-                <CardHeader>
-                  <CardTitle
-                    accessibilityRole="header"
-                    style={{
-                      color: t.cardTitle,
-                      fontSize: 16,
-                      lineHeight: 20,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {item.title}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent style={{ gap: space.xs }}>
-                  <BText variant="caption" color={t.accent}>
-                    {formatRef(
-                      item.book,
-                      item.chapter,
-                      item.verseStart,
-                      item.verseEnd,
-                    )}
-                  </BText>
-                  <CardDescription style={{ color: t.inkSoft }}>
-                    {item.summary}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-            </View>
+            <StoryGridCard
+              item={item}
+              cardWidth={cardWidth}
+              allowOnlineContent={allowOnlineContent}
+              onPress={() => navigation.navigate("Story", { id: item.id })}
+            />
           )
         }
       />

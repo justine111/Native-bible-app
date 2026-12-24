@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -6,6 +6,7 @@ import { radius, useTheme } from "../beui";
 
 export default function PhotoHero({
   source,
+  fallbackSource,
   children,
   style,
   variant = "card",
@@ -14,6 +15,13 @@ export default function PhotoHero({
   const insets = useSafeAreaInsets();
   const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const background = variant === "background";
+  const sourceUri =
+    source && typeof source === "object" && "uri" in source ? source.uri : null;
+  const [sourceFailed, setSourceFailed] = useState(false);
+
+  useEffect(() => {
+    setSourceFailed(false);
+  }, [sourceUri]);
 
   return (
     <View
@@ -31,8 +39,11 @@ export default function PhotoHero({
     >
       <View style={{ flex: 1 }}>
         <Image
-          source={source}
+          source={sourceFailed && fallbackSource ? fallbackSource : source}
           resizeMode="cover"
+          onError={() => {
+            if (fallbackSource) setSourceFailed(true);
+          }}
           style={StyleSheet.absoluteFillObject}
         />
         <Svg
@@ -65,7 +76,12 @@ export default function PhotoHero({
         </Svg>
         <View
           style={{
-            flex: 1,
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 2,
+            elevation: 2,
             justifyContent: "flex-end",
             paddingHorizontal: 20,
             paddingTop: background ? insets.top + 20 : 20,

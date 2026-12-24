@@ -1,6 +1,11 @@
 import React from 'react';
 import { View } from 'react-native';
-import { BText, Button, Sheet, space } from '../beui';
+import {
+  BText,
+  Sheet,
+  space,
+} from '../beui';
+import { Button } from './vui';
 
 const OPTIONS = [15, 30, 45, 60];
 

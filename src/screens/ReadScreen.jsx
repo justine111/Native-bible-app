@@ -4,9 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   BText,
-  Button,
   Chip,
-  IconButton,
   MorphingModal,
   MorphingModalHeader,
   ProgressBar,
@@ -18,6 +16,7 @@ import {
   useTheme,
 } from "../beui";
 import ChapterView from "../components/ChapterView";
+import { VIconButton, VPill } from "../components/vui";
 import NoteEditorSheet from "../components/NoteEditorSheet";
 import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
@@ -220,49 +219,13 @@ export default function ReadScreen({ navigation, route }) {
     });
   }, []);
 
-  const headerActions = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-      <IconButton
-        icon="search-outline"
-        label="Search Scripture"
-        onPress={() => navigation.navigate('Search')}
-        color={t.ink}
-        size={20}
-      />
-      <IconButton
-        icon="git-compare-outline"
-        label="Compare versions"
-        onPress={() => navigation.navigate('Compare', { book, chapter, primaryVersion: version })}
-        color={t.ink}
-        size={20}
-      />
-      <IconButton
-        icon="text"
-        label="Reader appearance"
-        onPress={() => setSizeSheet(true)}
-        color={t.ink}
-        size={20}
-      />
-      {narration.status === 'idle' ? (
-        <Button
-          small
-          variant="soft"
-          icon="headset"
-          label="Listen"
-          onPress={narration.play}
-          disabled={!data.verses.length}
-        />
-      ) : null}
-    </View>
-  );
-
   const header = (
     <View
       style={{
         paddingHorizontal: space.lg,
-        paddingTop: headerCollapsed ? space.xs : space.sm,
-        paddingBottom: headerCollapsed ? space.xs : space.sm,
-        gap: space.sm,
+        paddingTop: space.sm,
+        paddingBottom: space.md,
+        gap: space.md,
         backgroundColor: t.surface,
         borderBottomWidth: 1,
         borderBottomColor: t.line,
@@ -273,34 +236,33 @@ export default function ReadScreen({ navigation, route }) {
           onPress={() => navigation.navigate("BookPicker")}
           accessibilityRole="button"
           accessibilityLabel="Choose book and chapter"
-          style={{ flex: 1, minWidth: 0 }}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <BText
-              variant={headerCollapsed ? "label" : "title"}
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
+            <BText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
               {getBook(book).name} {chapter}
             </BText>
-            <Ionicons name="chevron-down" size={16} color={t.inkSoft} />
+            <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
           </View>
-        </Pressable>
-        <Chip
-          label={versionAbbr}
-          selected
-          onPress={() => setVersionSheet(true)}
-        />
-        {headerCollapsed ? headerActions : null}
-      </View>
-      {!headerCollapsed ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <BText variant="caption" soft numberOfLines={1} style={{ flex: 1 }}>
+          <BText variant="caption" soft numberOfLines={1}>
             {versionInfo?.name || "Bible version"}
           </BText>
-          {headerActions}
-        </View>
-      ) : null}
+        </Pressable>
+        <Chip label={versionAbbr} selected onPress={() => setVersionSheet(true)} />
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        {narration.status === "idle" ? (
+          <VPill icon="headset" label="Listen" onPress={narration.play} disabled={!data.verses.length} />
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <VIconButton icon="search-outline" label="Search Scripture" onPress={() => navigation.navigate("Search")} />
+        <VIconButton
+          icon="git-compare-outline"
+          label="Compare versions"
+          onPress={() => navigation.navigate("Compare", { book, chapter, primaryVersion: version })}
+        />
+        <VIconButton icon="text" label="Reader appearance" onPress={() => setSizeSheet(true)} />
+      </View>
     </View>
   );
 
@@ -323,9 +285,7 @@ export default function ReadScreen({ navigation, route }) {
         >
           {String(loader.error.message || loader.error)}
         </BText>
-        <Button
-          variant="soft"
-          label="Switch to KJV"
+        <VPill tone="soft" label="Switch to KJV"
           onPress={() => setVersion("kjv")}
           style={{ marginTop: space.lg }}
         />
@@ -381,9 +341,7 @@ export default function ReadScreen({ navigation, route }) {
         >
           {String(data.error.message || data.error)}
         </BText>
-        <Button
-          variant="soft"
-          label="Switch to KJV"
+        <VPill tone="soft" label="Switch to KJV"
           onPress={() => setVersion("kjv")}
           style={{ marginTop: space.lg }}
         />
@@ -566,9 +524,7 @@ export default function ReadScreen({ navigation, route }) {
           <View style={{ gap: space.xs }}>
             <BText variant="label" soft>Text size</BText>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <Button
-                variant="soft"
-                label="Smaller"
+              <VPill tone="soft" label="Smaller"
                 onPress={() =>
                   setFontScale(
                     Math.max(0.8, Math.round((fontScale - 0.1) * 10) / 10),
@@ -579,9 +535,7 @@ export default function ReadScreen({ navigation, route }) {
               <BText variant="heading" style={{ minWidth: 56, textAlign: "center" }}>
                 {Math.round(fontScale * 100)}%
               </BText>
-              <Button
-                variant="soft"
-                label="Larger"
+              <VPill tone="soft" label="Larger"
                 onPress={() =>
                   setFontScale(
                     Math.min(1.8, Math.round((fontScale + 0.1) * 10) / 10),

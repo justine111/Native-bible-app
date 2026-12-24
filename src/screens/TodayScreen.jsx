@@ -1,12 +1,10 @@
 import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { Image, Pressable, ScrollView, Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
-  Button,
-  IconButton,
   ProgressBar,
   Screen,
   fonts,
@@ -14,6 +12,7 @@ import {
   space,
   useTheme,
 } from "../beui";
+import { Button, IconButton } from "../components/vui";
 import { formatRef, getBook } from "../data/books";
 import { getVerseText } from "../db/queries";
 import { useVersionLoader } from "../hooks/useVersionLoader";
@@ -160,8 +159,12 @@ export default function TodayScreen({ navigation }) {
             gap: space.sm,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Ionicons name="water" size={29} color={t.accent} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+            <Image
+              source={require("../../assets/img/versea.png")}
+              resizeMode="contain"
+              style={{ width: 29, height: 29, borderRadius: 14.5 }}
+            />
             <BText variant="title" style={{ fontSize: 26, color: t.header }}>
               Versea
             </BText>
@@ -191,7 +194,7 @@ export default function TodayScreen({ navigation }) {
           style={{
             minHeight: 248,
             overflow: "hidden",
-            borderRadius: radius.lg,
+            borderRadius: radius.md,
             backgroundColor: t.header,
             padding: space.lg,
             justifyContent: "space-between",
@@ -289,7 +292,7 @@ export default function TodayScreen({ navigation }) {
             alignItems: "center",
             gap: space.md,
             padding: space.md,
-            borderRadius: radius.lg,
+            borderRadius: radius.md,
             backgroundColor: pressed ? t.surfaceAlt : t.surface,
             borderWidth: 1,
             borderColor: t.line,
@@ -338,7 +341,7 @@ export default function TodayScreen({ navigation }) {
           style={{
             padding: space.md,
             gap: space.sm,
-            borderRadius: radius.lg,
+            borderRadius: radius.md,
             backgroundColor: t.surface,
             borderWidth: 1,
             borderColor: t.line,
@@ -397,11 +400,11 @@ export default function TodayScreen({ navigation }) {
               </BText>
               <Button
                 small
-                variant="soft"
+                variant="solid"
                 label="Explore plans"
                 icon="arrow-forward"
                 onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "plan" } })}
-                style={{ alignSelf: "flex-start" }}
+                style={{ alignSelf: "flex-start", marginTop: space.xs }}
               />
             </>
           )}

@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   BText,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -17,6 +16,7 @@ import {
   space,
   useTheme,
 } from '../beui';
+import { Button } from '../components/vui';
 import { BOOKS, formatRef } from '../data/books';
 import {
   listDueMemorizedVerses,

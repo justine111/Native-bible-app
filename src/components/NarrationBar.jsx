@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
-import { BText, IconButton, ProgressBar, space, useTheme } from '../beui';
+import { BText, ProgressBar, radius, space, useTheme } from '../beui';
+import { IconButton, PlayButton } from './vui';
 
 export default function NarrationBar({
   status,
@@ -18,19 +19,20 @@ export default function NarrationBar({
   const reading = index != null && index >= 0;
   const progress = reading && total ? (index + 1) / total : 0;
   return (
-    <View style={{ backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
+    <View
+      style={{
+        backgroundColor: t.surface,
+        borderTopLeftRadius: radius.lg,
+        borderTopRightRadius: radius.lg,
+        borderTopWidth: 1,
+        borderColor: t.line,
+        overflow: 'hidden',
+      }}
+    >
       <ProgressBar value={progress} style={{ borderRadius: 0 }} />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space.lg,
-          paddingVertical: space.sm,
-          gap: space.xs,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <BText variant="label" numberOfLines={1}>
+      <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.sm }}>
+        <View>
+          <BText variant="heading" numberOfLines={1}>
             {title}
           </BText>
           <BText variant="caption" soft>
@@ -39,18 +41,13 @@ export default function NarrationBar({
             {remainingSeconds ? ` \u2022 ${Math.ceil(remainingSeconds / 60)}m left` : ''}
           </BText>
         </View>
-        <IconButton icon="timer-outline" label="Sleep timer" onPress={onSetTimer} size={20} />
-        <IconButton icon="play-skip-back" label="Previous verse" onPress={onPrev} size={20} />
-        <IconButton
-          icon={status === 'playing' ? 'pause-circle' : 'play-circle'}
-          label={status === 'playing' ? 'Pause' : 'Play'}
-          onPress={onToggle}
-          size={38}
-          color={t.accent}
-          style={{ width: 48, height: 48 }}
-        />
-        <IconButton icon="play-skip-forward" label="Next verse" onPress={onNext} size={20} />
-        <IconButton icon="close" label="Stop" onPress={onStop} size={20} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <IconButton icon="timer-outline" label="Sleep timer" onPress={onSetTimer} size={20} variant="outline" active={!!remainingSeconds} />
+          <IconButton icon="play-skip-back" label="Previous verse" onPress={onPrev} size={22} />
+          <PlayButton playing={status === 'playing'} onPress={onToggle} />
+          <IconButton icon="play-skip-forward" label="Next verse" onPress={onNext} size={22} />
+          <IconButton icon="close" label="Stop" onPress={onStop} size={20} variant="outline" />
+        </View>
       </View>
     </View>
   );

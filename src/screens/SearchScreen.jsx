@@ -8,7 +8,6 @@ import {
   CardTitle,
   EmptyState,
   Field,
-  IconButton,
   Screen,
   Tabs,
   TabsList,
@@ -17,6 +16,7 @@ import {
   space,
   useTheme,
 } from '../beui';
+import { IconButton } from '../components/vui';
 import { formatRef } from '../data/books';
 import { searchVerses } from '../db/queries';
 import { useVersionLoader } from '../hooks/useVersionLoader';

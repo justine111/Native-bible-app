@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StatusBar, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
-import { BText, Button, IconButton, Screen, fonts, space, useTheme } from '../beui';
+import {
+  BText,
+  Screen,
+  fonts,
+  space,
+  useTheme,
+} from '../beui';
+import { Button, IconButton } from '../components/vui';
 import { formatRef } from '../data/books';
 import { getChapterVerses, getTranslationAttribution } from '../db/queries';
 import { getYouVersionChapter } from '../services/youversion';

@@ -11,7 +11,6 @@ import YoutubePlayer from "react-native-youtube-iframe";
 import { VideoView, useVideoPlayer } from "expo-video";
 import {
   BText,
-  Button,
   Field,
   Sheet,
   Surface,
@@ -19,6 +18,7 @@ import {
   space,
   useTheme,
 } from "../beui";
+import { Button } from "./vui";
 import { getStoryVideoThumbnail, STORY_VIDEOS } from "../data/stories";
 import { getStoryVideo, setStoryVideo } from "../db/queries";
 import { useSettings } from "../store/settings";
@@ -305,40 +305,41 @@ export default function StoryVideo({ story, navigation }) {
           )}
         </View>
       ) : (
-        <Surface
-          style={{
-            alignItems: "center",
-            gap: space.md,
-            paddingVertical: space.xl,
-          }}
-        >
-          <BText variant="heading">No video for this story yet</BText>
-          <BText variant="caption" soft style={{ textAlign: "center" }}>
-            Find one on BibleProject, then paste its link or iframe code here to
-            watch it inside the app.
-          </BText>
+        <View style={{ gap: space.md }}>
+          <View style={{ borderRadius: radius.lg, overflow: "hidden" }}>
+            <StoryCover story={story} aspectRatio={16 / 9} showTitle={false} thumbnail={thumbnail} />
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: space.md,
+                bottom: space.md,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: radius.pill,
+                backgroundColor: "rgba(0,0,0,0.55)",
+              }}
+            >
+              <BText variant="caption" color="#FFFFFF">
+                No video for this story yet
+              </BText>
+            </View>
+          </View>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             {allowOnlineContent ? (
-              <Button
-                small
-                variant="soft"
-                icon="play"
-                label="Find a video"
-                onPress={findOnBibleProject}
-              />
+              <Button small variant="soft" icon="play" label="Find a video" onPress={findOnBibleProject} style={{ flex: 1 }} />
             ) : (
               <Button
                 small
                 variant="soft"
                 label="Open Settings"
-                onPress={() =>
-                  navigation.navigate("Tabs", { screen: "Settings" })
-                }
+                onPress={() => navigation.navigate("Tabs", { screen: "Settings" })}
+                style={{ flex: 1 }}
               />
             )}
-            <Button small icon="link" label="Add link" onPress={openEditor} />
+            <Button small icon="link" label="Add link" onPress={openEditor} style={{ flex: 1 }} />
           </View>
-        </Surface>
+        </View>
       )}
 
       {parsed ? (

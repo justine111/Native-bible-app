@@ -1,6 +1,11 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { BText, Button, IconButton, Screen, space } from '../beui';
+import {
+  BText,
+  Screen,
+  space,
+} from '../beui';
+import { Button, IconButton } from '../components/vui';
 import StoryRegionMap from '../components/StoryRegionMap';
 import { formatRef } from '../data/books';
 import { getStory } from '../data/stories';

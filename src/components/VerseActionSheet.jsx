@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { BText, Button, HIGHLIGHTS, Sheet, fonts, radius, space, useTheme } from '../beui';
+import { BText, HIGHLIGHTS, Sheet, fonts, radius, space, useTheme } from '../beui';
+import { VPill, VTile } from './vui';
 import { formatRef } from '../data/books';
 
 export default function VerseActionSheet({
@@ -68,16 +69,17 @@ export default function VerseActionSheet({
         ) : crossReferences.length ? (
           <View style={{ gap: space.xs, marginBottom: space.md }}>
             <BText variant="label" soft>Cross-references</BText>
-            {crossReferences.map((reference) => (
-              <Button
-                key={`${reference.book}:${reference.chapter}:${reference.verse}`}
-                small
-                variant="ghost"
-                label={`${formatRef(reference.book, reference.chapter, reference.verse)}${reference.note ? ` · ${reference.note}` : ''}`}
-                onPress={() => onOpenCrossReference(reference)}
-                style={{ justifyContent: 'flex-start', paddingHorizontal: 0 }}
-              />
-            ))}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {crossReferences.map((reference) => (
+                <VPill
+                  key={`${reference.book}:${reference.chapter}:${reference.verse}`}
+                  small
+                  tone="outline"
+                  label={`${formatRef(reference.book, reference.chapter, reference.verse)}${reference.note ? ` \u00B7 ${reference.note}` : ''}`}
+                  onPress={() => onOpenCrossReference(reference)}
+                />
+              ))}
+            </View>
             {attributions.map((attribution) => (
               <BText key={attribution} variant="caption" soft>{attribution}</BText>
             ))}
@@ -132,36 +134,26 @@ export default function VerseActionSheet({
           </ScrollView>
         </View>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          <Button small variant="soft" icon="headset" label="Listen from here" onPress={onListen} />
-          {onCompare ? (
-            <Button small variant="soft" icon="git-compare-outline" label="Compare" onPress={onCompare} />
-          ) : null}
-          <Button
-            small
-            variant="soft"
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
+          <VTile icon="headset" label="Listen" onPress={onListen} />
+          {onCompare ? <VTile icon="git-compare-outline" label="Compare" onPress={onCompare} /> : null}
+          <VTile
             icon={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            label={bookmarked ? 'Bookmarked' : 'Bookmark'}
+            label={bookmarked ? 'Saved' : 'Bookmark'}
+            active={bookmarked}
             onPress={onBookmark}
           />
-          <Button small variant="soft" icon="create-outline" label="Add note" onPress={onNote} />
-          <Button
-            small
-            variant="soft"
+          <VTile icon="create-outline" label="Note" onPress={onNote} />
+          <VTile
             icon={memorized ? 'school' : 'school-outline'}
             label={memorized ? 'Memorized' : 'Memorize'}
+            active={memorized}
             onPress={onMemorize}
           />
-          <Button small variant="soft" icon="image-outline" label="Verse image" onPress={onCreateImage} />
-          <Button small variant="soft" icon="easel-outline" label="Project" onPress={onProject} />
-          <Button small variant="soft" icon="copy-outline" label={copied ? 'Copied' : 'Copy'} onPress={copy} />
-          <Button
-            small
-            variant="soft"
-            icon="share-outline"
-            label="Share"
-            onPress={() => Share.share({ message: quote })}
-          />
+          <VTile icon="image-outline" label="Image" onPress={onCreateImage} />
+          <VTile icon="easel-outline" label="Project" onPress={onProject} />
+          <VTile icon={copied ? 'checkmark' : 'copy-outline'} label={copied ? 'Copied' : 'Copy'} onPress={copy} />
+          <VTile icon="share-outline" label="Share" onPress={() => Share.share({ message: quote })} />
         </View>
       </ScrollView>
     </Sheet>

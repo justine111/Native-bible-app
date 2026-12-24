@@ -11,7 +11,6 @@ import {
 } from "../services/reminders";
 import {
   BText,
-  Button,
   Card,
   CardContent,
   CardDescription,
@@ -27,6 +26,7 @@ import {
   space,
   useTheme,
 } from "../beui";
+import { Button } from "../components/vui";
 import {
   importCrossReferenceData,
   importTranslation,

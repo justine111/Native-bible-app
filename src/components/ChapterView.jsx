@@ -2,7 +2,14 @@ import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { BText, Button, fonts, highlightFill, space, useTheme } from '../beui';
+import {
+  BText,
+  fonts,
+  highlightFill,
+  space,
+  useTheme,
+} from '../beui';
+import { Button } from './vui';
 import { getBook, stepChapter } from '../data/books';
 import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 
@@ -113,14 +120,14 @@ function ChapterFooter({ book, chapter, onGo, copyright, backgroundColor, inkCol
         }}
       >
         {prev ? (
-          <Button variant="soft" icon="chevron-back" label={label(prev)} onPress={() => onGo(prev)} />
+          <Button variant="outline" icon="chevron-back" label={label(prev)} onPress={() => onGo(prev)} style={{ flex: 1 }} />
         ) : (
-          <View />
+          <View style={{ flex: 1 }} />
         )}
         {next ? (
-          <Button variant="soft" icon="chevron-forward" label={label(next)} onPress={() => onGo(next)} />
+          <Button variant="outline" icon="chevron-forward" label={label(next)} onPress={() => onGo(next)} style={{ flex: 1 }} />
         ) : (
-          <View />
+          <View style={{ flex: 1 }} />
         )}
       </View>
     </View>

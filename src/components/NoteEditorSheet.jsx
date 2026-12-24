@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { BText, Button, Field, Sheet, space } from '../beui';
+import {
+  BText,
+  Field,
+  Sheet,
+  space,
+} from '../beui';
+import { Button } from './vui';
 import { formatRef } from '../data/books';
 import { deleteNote, saveNote } from '../db/queries';
 

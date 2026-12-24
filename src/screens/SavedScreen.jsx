@@ -4,7 +4,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
-  Button,
   Card,
   CardAction,
   CardContent,
@@ -14,7 +13,6 @@ import {
   CardTitle,
   EmptyState,
   Field,
-  IconButton,
   Screen,
   Sheet,
   Tabs,
@@ -26,6 +24,7 @@ import {
   space,
   useTheme,
 } from "../beui";
+import { Button, IconButton } from "../components/vui";
 import NoteEditorSheet from "../components/NoteEditorSheet";
 import { formatRef } from "../data/books";
 import {

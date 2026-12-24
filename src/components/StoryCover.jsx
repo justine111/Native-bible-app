@@ -1,5 +1,5 @@
-import React from "react";
-import { View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Image, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BText, fonts, space } from "../beui";
 
@@ -37,12 +37,19 @@ export default function StoryCover({
   aspectRatio = 1.7,
   compact = false,
   showTitle = true,
+  thumbnail = null,
 }) {
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const seed = hash(story.id);
   const hue = 190 + (seed % 170);
   const background = hslToHex(hue, 0.42, 0.22 + (Math.floor(seed / 360) % 4) * 0.02);
   const accent = "#F2C46D";
   const icon = ICONS[Math.floor(seed / 360) % ICONS.length];
+  const hasThumbnail = !!thumbnail && !thumbnailFailed;
+
+  useEffect(() => {
+    setThumbnailFailed(false);
+  }, [thumbnail]);
 
   return (
     <View
@@ -56,19 +63,31 @@ export default function StoryCover({
         backgroundColor: background,
       }}
     >
-      <View
-        style={{
-          position: "absolute",
-          width: 150,
-          height: 150,
-          borderRadius: 75,
-          right: -42,
-          top: -64,
-          backgroundColor: accent,
-          opacity: 0.22,
-        }}
-      />
-      <Ionicons name={icon} size={compact ? 24 : 34} color={accent} />
+      {hasThumbnail ? (
+        <Image
+          source={{ uri: thumbnail }}
+          resizeMode="cover"
+          onError={() => setThumbnailFailed(true)}
+          style={StyleSheet.absoluteFillObject}
+        />
+      ) : null}
+      {!hasThumbnail ? (
+        <>
+          <View
+            style={{
+              position: "absolute",
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              right: -42,
+              top: -64,
+              backgroundColor: accent,
+              opacity: 0.22,
+            }}
+          />
+          <Ionicons name={icon} size={compact ? 24 : 34} color={accent} />
+        </>
+      ) : null}
       {showTitle ? (
         <BText
           numberOfLines={2}

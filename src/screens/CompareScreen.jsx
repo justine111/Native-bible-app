@@ -1,7 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BText, Button, Card, CardContent, CardHeader, CardTitle, IconButton, Screen, Tabs, TabsList, TabsTrigger, fonts, space, useTheme } from '../beui';
+import {
+  BText,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Screen,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  fonts,
+  space,
+  useTheme,
+} from '../beui';
+import { Button, IconButton } from '../components/vui';
 import { getBook } from '../data/books';
 import { getChapterVerses } from '../db/queries';
 import { ensureVersion } from '../db/seed';

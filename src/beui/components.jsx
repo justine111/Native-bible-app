@@ -229,8 +229,9 @@ export function Button({
 
   const solid = variant === "solid";
   const soft = variant === "soft";
-  const bg = solid ? t.accent : soft ? t.surfaceAlt : "transparent";
-  const fg = solid ? t.onAccent : soft ? t.ink : t.inkSoft;
+  const ghost = variant === "ghost";
+  const bg = solid ? t.accent : soft ? t.surfaceAlt : t.surface;
+  const fg = solid ? t.onAccent : soft || ghost ? t.ink : t.inkSoft;
   return (
     <AnimatedPressable
       onPress={onPress}
@@ -250,10 +251,12 @@ export function Button({
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          minHeight: small ? 36 : 46,
+          minHeight: small ? 40 : 48,
           paddingHorizontal: small ? 14 : 20,
           borderRadius: radius.pill,
           backgroundColor: bg,
+          borderWidth: soft || ghost ? 1 : 0,
+          borderColor: soft || ghost ? t.line : "transparent",
           opacity: disabled ? 0.4 : pressed ? 0.88 : 1,
         },
         animStyle,
