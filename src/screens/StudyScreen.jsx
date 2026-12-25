@@ -17,6 +17,7 @@ import {
   useTheme,
 } from '../beui';
 import { Button } from '../components/vui';
+import { PlanSummary, TodayReadings } from '../components/PlanCards';
 import { BOOKS, formatRef } from '../data/books';
 import {
   listDueMemorizedVerses,
@@ -196,65 +197,14 @@ export default function StudyScreen({ navigation, route }) {
               </Card>
             ) : (
               <>
-                <Card variant="muted" size="compact">
-                  <CardContent style={{ gap: space.xs }}>
-                    <BText variant="heading">{plan.completedCount} / {plan.totalCount} chapters</BText>
-                    <BText variant="caption" soft>{plan.readings.length} chapters today · {plan.daysLeft} days remaining</BText>
-                    <View accessibilityLabel="Reading activity for the last seven days" style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm }}>
-                      {plan.readDays.map((day, index) => (
-                        <View key={`${day.accessibleLabel}:${index}`} accessibilityLabel={`${day.accessibleLabel}: ${day.read ? 'read' : 'not read'}`} style={{ alignItems: 'center', gap: space.xs }}>
-                          <View style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 15,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            backgroundColor: day.read ? t.accent : t.surface,
-                            borderWidth: day.isToday ? 2 : 1,
-                            borderColor: day.isToday ? t.accentWarm : t.line,
-                          }}>
-                            {day.read ? <Ionicons name="checkmark" size={16} color={t.onAccent} /> : null}
-                          </View>
-                          <BText variant="caption" soft>{day.label}</BText>
-                        </View>
-                      ))}
-                    </View>
-                  </CardContent>
-                </Card>
+                <PlanSummary plan={plan} />
                 {plan.readings.length ? (
-                  <Card size="compact">
-                    <CardHeader><CardTitle>Today’s chapters</CardTitle></CardHeader>
-                    <CardContent style={{ gap: space.sm }}>
-                      {plan.readings.map((item, index) => (
-                        <View
-                          key={`${item.book}:${item.chapter}`}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: space.sm,
-                            paddingTop: index ? space.sm : 0,
-                            borderTopWidth: index ? 1 : 0,
-                            borderTopColor: t.line,
-                          }}
-                        >
-                          <Pressable
-                            accessibilityRole="checkbox"
-                            accessibilityLabel={`Mark ${BOOKS[item.book - 1].name} ${item.chapter} complete`}
-                            accessibilityState={{ checked: false, disabled: busy }}
-                            disabled={busy}
-                            onPress={() => finishChapter(item)}
-                            style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}
-                          >
-                            <Ionicons name="ellipse-outline" size={22} color={t.inkSoft} />
-                            <BText variant="label" style={{ flex: 1 }}>
-                              {BOOKS[item.book - 1].name} {item.chapter}
-                            </BText>
-                          </Pressable>
-                          <Button small variant="ghost" label="Read" onPress={() => openReading(item.book, item.chapter)} />
-                        </View>
-                      ))}
-                    </CardContent>
-                  </Card>
+                  <TodayReadings
+                    readings={plan.readings}
+                    busy={busy}
+                    onFinish={finishChapter}
+                    onRead={(book, chapter) => openReading(book, chapter)}
+                  />
                 ) : (
                   <Card size="compact" variant="muted">
                     <CardContent><BText variant="heading">Plan complete</BText><BText variant="caption" soft>Congratulations on finishing the reading plan.</BText></CardContent>

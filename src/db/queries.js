@@ -114,22 +114,28 @@ export async function getChapterNoteVerses(book, chapter) {
 
 export async function listNotes() {
   const db = await getDb();
-  return db.getAllAsync('SELECT * FROM notes ORDER BY updated_at DESC');
+  return db.getAllAsync('SELECT * FROM notes ORDER BY pinned DESC, updated_at DESC');
 }
 
-export async function saveNote({ id, title, body, book, chapter, verse }) {
+export async function getNote(id) {
+  const db = await getDb();
+  return db.getFirstAsync('SELECT * FROM notes WHERE id = ?', [id]);
+}
+
+// tags: comma separated string, pinned: 0 | 1, color: a highlight color id or ''.
+export async function saveNote({ id, title, body, book, chapter, verse, tags, pinned, color }) {
   const db = await getDb();
   const now = Date.now();
   if (id) {
     await db.runAsync(
-      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, updated_at = ? WHERE id = ?',
-      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, now, id]
+      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, tags = ?, pinned = ?, color = ?, updated_at = ? WHERE id = ?',
+      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', now, id]
     );
     return id;
   }
   const res = await db.runAsync(
-    'INSERT INTO notes (title, body, book, chapter, verse, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, now, now]
+    'INSERT INTO notes (title, body, book, chapter, verse, tags, pinned, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', now, now]
   );
   return res.lastInsertRowId;
 }

@@ -1,110 +1,11 @@
 import React from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { BText, radius, space, useTheme } from "../beui";
+import { BText, Button, IconButton, useTheme } from "../beui";
 
-// Versea controls: plain Pressable + inline styles driven by the theme, so they
-// render correctly on every screen. Button and IconButton keep the same props as the
-// beui versions, so screens only need to import them from here.
-
-// variant: "solid" | "soft" | "outline" | "ghost"
-export function Button({
-  label,
-  onPress,
-  icon,
-  variant = "solid",
-  disabled,
-  loading,
-  small,
-  style,
-  accessibilityLabel,
-}) {
-  const t = useTheme();
-  const solid = variant === "solid";
-  const soft = variant === "soft";
-  const outline = variant === "outline";
-  const bg = solid ? t.accent : soft ? t.accentSoft : outline ? t.surface : "transparent";
-  const fg = solid ? t.onAccent : outline ? t.ink : t.accent;
-  const off = disabled || loading;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={off}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || label}
-      accessibilityState={{ disabled: !!off, busy: !!loading }}
-      style={({ pressed }) => [
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          minHeight: small ? 40 : 48,
-          paddingHorizontal: small ? 14 : 20,
-          borderRadius: radius.pill,
-          backgroundColor: bg,
-          borderWidth: outline ? 1 : 0,
-          borderColor: t.line,
-          opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
-        },
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <>
-          {icon ? <Ionicons name={icon} size={small ? 17 : 19} color={fg} /> : null}
-          <BText variant="label" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {label}
-          </BText>
-        </>
-      )}
-    </Pressable>
-  );
-}
-
-// variant: "plain" (no border) or "outline" (round, bordered). size is the glyph size.
-export function IconButton({
-  icon,
-  onPress,
-  size = 22,
-  active,
-  color,
-  disabled,
-  label,
-  variant = "plain",
-  style,
-}) {
-  const t = useTheme();
-  const outline = variant === "outline";
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label || icon}
-      accessibilityState={{ disabled: !!disabled, selected: !!active }}
-      style={({ pressed }) => [
-        {
-          width: 44,
-          height: 44,
-          borderRadius: 22,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: active ? (outline ? t.accent : t.accentSoft) : pressed ? t.surfaceAlt : outline ? t.surface : "transparent",
-          borderWidth: outline ? 1 : 0,
-          borderColor: active ? t.accent : t.line,
-          opacity: disabled ? 0.4 : 1,
-        },
-        style,
-      ]}
-    >
-      <Ionicons name={icon} size={size} color={color || (active ? (outline ? t.onAccent : t.accent) : t.ink)} />
-    </Pressable>
-  );
-}
+// Button and IconButton now live in beui (fixed there). This file keeps the older import
+// path working and holds the extra controls used by the reader, the verse sheet and the player.
+export { Button, IconButton };
 
 export const VIconButton = (props) => <IconButton variant="outline" {...props} />;
 export const VPill = ({ tone = "solid", style, ...rest }) => (
@@ -129,7 +30,12 @@ export function PlayButton({ playing, onPress, size = 60 }) {
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <Ionicons name={playing ? "pause" : "play"} size={size * 0.46} color={t.onAccent} style={playing ? undefined : { marginLeft: 3 }} />
+      <Ionicons
+        name={playing ? "pause" : "play"}
+        size={size * 0.46}
+        color={t.onAccent}
+        style={playing ? undefined : { marginLeft: 3 }}
+      />
     </Pressable>
   );
 }

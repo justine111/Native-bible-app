@@ -153,6 +153,9 @@ export function Surface({ children, style, onPress, ...rest }) {
   );
 }
 
+// Reanimated-wrapped components ignore a function passed as `style`, so pressed state
+// is tracked with useState and the style is always a plain array.
+// variant: "plain" (no border) or "outline" (round, bordered). `size` is the glyph size.
 export function IconButton({
   icon,
   onPress,
@@ -161,40 +164,53 @@ export function IconButton({
   color,
   disabled,
   label,
+  variant = "plain",
   style,
 }) {
   const t = useTheme();
   const reducedMotion = useReducedMotionPreference();
   const scale = useSharedValue(1);
+  const [pressed, setPressed] = useState(false);
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+  const outline = variant === "outline";
+  const bg = active
+    ? outline
+      ? t.accent
+      : t.accentSoft
+    : pressed
+      ? t.surfaceAlt
+      : outline
+        ? t.surface
+        : "transparent";
 
   return (
     <AnimatedPressable
       onPress={onPress}
       onPressIn={() => {
+        setPressed(true);
         if (!reducedMotion && !disabled) scale.value = withSpring(0.9, SPRING_PRESS);
       }}
       onPressOut={() => {
+        setPressed(false);
         if (!reducedMotion) scale.value = withSpring(1, SPRING_PRESS);
       }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label || icon}
-      hitSlop={8}
-      style={({ pressed }) => [
+      accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      hitSlop={4}
+      style={[
         {
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           borderRadius: radius.pill,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: active
-            ? t.accentSoft
-            : pressed
-              ? t.surfaceAlt
-              : "transparent",
+          backgroundColor: bg,
+          borderWidth: outline ? 1 : 0,
+          borderColor: active ? t.accent : t.line,
           opacity: disabled ? 0.35 : 1,
         },
         animStyle,
@@ -204,12 +220,13 @@ export function IconButton({
       <Ionicons
         name={icon}
         size={size}
-        color={color || (active ? t.accent : t.ink)}
+        color={color || (active ? (outline ? t.onAccent : t.accent) : t.ink)}
       />
     </AnimatedPressable>
   );
 }
 
+// variant: "solid" | "soft" | "outline" | "ghost"
 export function Button({
   label,
   onPress,
@@ -219,33 +236,38 @@ export function Button({
   loading,
   small,
   style,
+  accessibilityLabel,
 }) {
   const t = useTheme();
   const reducedMotion = useReducedMotionPreference();
   const scale = useSharedValue(1);
+  const [pressed, setPressed] = useState(false);
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   const solid = variant === "solid";
   const soft = variant === "soft";
-  const ghost = variant === "ghost";
-  const bg = solid ? t.accent : soft ? t.surfaceAlt : t.surface;
-  const fg = solid ? t.onAccent : soft || ghost ? t.ink : t.inkSoft;
+  const outline = variant === "outline";
+  const bg = solid ? t.accent : soft ? t.accentSoft : outline ? t.surface : "transparent";
+  const fg = solid ? t.onAccent : outline ? t.ink : t.accent;
+  const off = disabled || loading;
   return (
     <AnimatedPressable
       onPress={onPress}
       onPressIn={() => {
-        if (!reducedMotion && !disabled && !loading) {
-          scale.value = withSpring(0.96, SPRING_PRESS);
-        }
+        setPressed(true);
+        if (!reducedMotion && !off) scale.value = withSpring(0.96, SPRING_PRESS);
       }}
       onPressOut={() => {
+        setPressed(false);
         if (!reducedMotion) scale.value = withSpring(1, SPRING_PRESS);
       }}
-      disabled={disabled || loading}
+      disabled={off}
       accessibilityRole="button"
-      style={({ pressed }) => [
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
+      style={[
         {
           flexDirection: "row",
           alignItems: "center",
@@ -255,8 +277,8 @@ export function Button({
           paddingHorizontal: small ? 14 : 20,
           borderRadius: radius.pill,
           backgroundColor: bg,
-          borderWidth: soft || ghost ? 1 : 0,
-          borderColor: soft || ghost ? t.line : "transparent",
+          borderWidth: outline ? 1 : 0,
+          borderColor: t.line,
           opacity: disabled ? 0.4 : pressed ? 0.88 : 1,
         },
         animStyle,
@@ -268,9 +290,9 @@ export function Button({
       ) : (
         <>
           {icon ? (
-            <Ionicons name={icon} size={small ? 16 : 18} color={fg} />
+            <Ionicons name={icon} size={small ? 17 : 19} color={fg} />
           ) : null}
-          <BText variant="label" color={fg}>
+          <BText variant="label" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>
             {label}
           </BText>
         </>

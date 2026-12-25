@@ -111,6 +111,16 @@ export function getDb() {
       if (!columns.some((column) => column.name === 'attribution')) {
         await db.execAsync("ALTER TABLE translations ADD COLUMN attribution TEXT NOT NULL DEFAULT ''");
       }
+      const noteColumns = await db.getAllAsync('PRAGMA table_info(notes)');
+      if (!noteColumns.some((column) => column.name === 'tags')) {
+        await db.execAsync("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''");
+      }
+      if (!noteColumns.some((column) => column.name === 'pinned')) {
+        await db.execAsync('ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!noteColumns.some((column) => column.name === 'color')) {
+        await db.execAsync("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT ''");
+      }
       return db;
     })();
   }

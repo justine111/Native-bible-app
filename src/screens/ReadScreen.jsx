@@ -60,6 +60,8 @@ export default function ReadScreen({ navigation, route }) {
   const loader = useVersionLoader(version);
   const { versions, refresh: refreshVersions } = useVersions();
   const data = useChapter(version, book, chapter, loader.ready);
+  const refreshChapter = data.refresh;
+  useEffect(() => navigation.addListener("focus", () => refreshChapter()), [navigation, refreshChapter]);
 
   const [focusVerse, setFocusVerse] = useState(null);
   const [target, setTarget] = useState(null);
@@ -403,7 +405,7 @@ export default function ReadScreen({ navigation, route }) {
           }
         }}
         onNote={() => {
-          setNoteDraft({
+          navigation.navigate("NoteEditor", {
             book: target.book,
             chapter: target.chapter,
             verse: target.verse,

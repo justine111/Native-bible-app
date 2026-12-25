@@ -31,6 +31,8 @@ import { SPRING_PRESS } from "../styles/motion";
 import BookPickerScreen from "../screens/BookPickerScreen";
 import CompareScreen from "../screens/CompareScreen";
 import ProjectorScreen from "../screens/ProjectorScreen";
+import NoteEditorScreen from "../screens/NoteEditorScreen";
+import PrayerEditorScreen from "../screens/PrayerEditorScreen";
 import ReadScreen from "../screens/ReadScreen";
 import SavedScreen from "../screens/SavedScreen";
 import SearchScreen from "../screens/SearchScreen";
@@ -325,6 +327,16 @@ export default function RootNavigator() {
         name="VerseCard"
         component={VerseCardScreen}
         options={{ animation: "fade_from_bottom" }}
+      />
+      <Stack.Screen
+        name="NoteEditor"
+        component={NoteEditorScreen}
+        options={{ animation: "slide_from_bottom" }}
+      />
+      <Stack.Screen
+        name="PrayerEditor"
+        component={PrayerEditorScreen}
+        options={{ animation: "slide_from_bottom" }}
       />
       <Stack.Screen
         name="Projector"

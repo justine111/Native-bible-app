@@ -105,7 +105,7 @@ export default function App() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#06133C' }}>
         <StatusBar style="light" />
         <Image
-          source={require('./assets/img/versea.png')}
+          source={require('./assets/img/versea.jpg')}
           resizeMode="contain"
           style={{ width: 180, height: 180 }}
         />

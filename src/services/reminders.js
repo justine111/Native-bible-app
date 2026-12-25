@@ -1,12 +1,18 @@
 import * as Notifications from 'expo-notifications';
+import { isRunningInExpoGo } from 'expo';
+import { Platform } from 'react-native';
 
 const REMINDER_TYPE = 'daily-reading-reminder';
 
 export async function scheduleReadingReminder(hour, minute) {
-  await Notifications.setNotificationChannelAsync('reading-reminders', {
-    name: 'Reading reminders',
-    importance: Notifications.AndroidImportance.DEFAULT,
-  });
+  const channelAvailable =
+    Platform.OS === 'android' && !isRunningInExpoGo();
+  if (channelAvailable) {
+    await Notifications.setNotificationChannelAsync('reading-reminders', {
+      name: 'Reading reminders',
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  }
   const permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) {
     throw new Error('Notification permission was not granted.');
@@ -29,7 +35,7 @@ export async function scheduleReadingReminder(hour, minute) {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour,
       minute,
-      channelId: 'reading-reminders',
+      ...(channelAvailable ? { channelId: 'reading-reminders' } : {}),
     },
   });
 }

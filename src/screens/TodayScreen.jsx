@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Image, Pressable, ScrollView, Share, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -13,8 +13,11 @@ import {
   useTheme,
 } from "../beui";
 import { Button, IconButton } from "../components/vui";
+import PhotoHero from "../components/PhotoHero";
 import { formatRef, getBook } from "../data/books";
+import { getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
 import { getVerseText } from "../db/queries";
+import { useDailyPhoto } from "../hooks/useDailyPhoto";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { getCatchUpReading } from "../services/readingPlan";
 import { useSettings } from "../store/settings";
@@ -43,15 +46,57 @@ function getGreeting() {
   return "Good evening";
 }
 
+function QuickAction({ icon, label, onPress, disabled }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 84,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: t.line,
+        backgroundColor: pressed ? t.surfaceAlt : t.surface,
+        opacity: disabled ? 0.45 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: t.accentSoft,
+        }}
+      >
+        <Ionicons name={icon} size={20} color={t.accent} />
+      </View>
+      <BText variant="caption" style={{ fontWeight: "700" }}>
+        {label}
+      </BText>
+    </Pressable>
+  );
+}
+
 export default function TodayScreen({ navigation }) {
   const t = useTheme();
   const position = useSettings((state) => state.position);
   const version = useSettings((state) => state.version);
   const streakDays = useVigilStore((state) => state.streakDays);
   const recordDailyCheckIn = useVigilStore((state) => state.recordDailyCheckIn);
-  const dayIndex = Math.floor(Date.now() / 86400000) % DAILY_VERSES.length;
+  // Local day number: the verse and the photo both change at local midnight.
+  const dayIndex = getLocalDayNumber() % DAILY_VERSES.length;
   const verseRef = DAILY_VERSES[dayIndex];
   const verseVersion = version.startsWith("yv:") ? "kjv" : version;
+  const dailyPhoto = useDailyPhoto();
   const verseLoader = useVersionLoader(verseVersion);
   const [verseText, setVerseText] = useState("");
   const [copiedVerse, setCopiedVerse] = useState(false);
@@ -161,7 +206,7 @@ export default function TodayScreen({ navigation }) {
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
             <Image
-              source={require("../../assets/img/versea.png")}
+              source={require("../../assets/img/versea.jpg")}
               resizeMode="contain"
               style={{ width: 29, height: 29, borderRadius: 14.5 }}
             />
@@ -190,44 +235,15 @@ export default function TodayScreen({ navigation }) {
           </View>
         </View>
 
-        <View
-          style={{
-            minHeight: 248,
-            overflow: "hidden",
-            borderRadius: radius.md,
-            backgroundColor: t.header,
-            padding: space.lg,
-            justifyContent: "space-between",
-          }}
-        >
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: 210,
-              height: 210,
-              borderRadius: 105,
-              right: -52,
-              top: -66,
-              backgroundColor: "rgba(255,255,255,0.055)",
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: 150,
-              height: 150,
-              borderRadius: 75,
-              right: -30,
-              bottom: -72,
-              backgroundColor: "rgba(255,255,255,0.07)",
-            }}
-          />
-          <View style={{ gap: space.sm }}>
+        <View>
+          <PhotoHero
+            source={dailyPhoto.source || getDailyBackground()}
+            fallbackSource={getDailyBackground()}
+            style={{ height: 340 }}
+          >
             <BText
               variant="caption"
-              color="#D8E9E8"
+              color="#F2C46D"
               style={{ letterSpacing: 1.3, textTransform: "uppercase" }}
             >
               Verse of the day
@@ -235,52 +251,117 @@ export default function TodayScreen({ navigation }) {
             <BText
               variant="title"
               color="#FFFFFF"
-              style={{
-                fontFamily: fonts.scriptureBold,
-                fontSize: 27,
-                lineHeight: 35,
-              }}
+              numberOfLines={7}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={{ fontFamily: fonts.scriptureBold, fontSize: 25, lineHeight: 33 }}
             >
               {verseLoading
-                ? "Preparing today’s verse…"
+                ? "Preparing today\u2019s verse\u2026"
                 : verseError
-                  ? `Could not load today’s verse: ${String(verseError.message || verseError)}`
+                  ? `Could not load today\u2019s verse: ${String(verseError.message || verseError)}`
                   : verseText || "This verse is not available in the selected offline version."}
             </BText>
-            <BText variant="label" color="#D8E9E8">
-              {verseReference} · {verseAbbr}
+            <BText variant="label" color="#E7ECF6">
+              {verseReference} {"\u00B7"} {verseAbbr}
             </BText>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <BText variant="caption" color="#C4D8D8">
-              {getGreeting()}
-            </BText>
-            <View style={{ flexDirection: "row", gap: space.xs }}>
-              <IconButton
-                icon={copiedVerse ? "checkmark" : "copy-outline"}
-                label={copiedVerse ? "Verse copied" : "Copy verse"}
-                onPress={copyDailyVerse}
-                disabled={!verseText}
-                color="#FFFFFF"
-                style={{ backgroundColor: "rgba(255,255,255,0.16)" }}
-              />
-              <IconButton
-                icon="headset-outline"
-                label="Listen to verse"
-                onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
-                color="#FFFFFF"
-                style={{ backgroundColor: "rgba(255,255,255,0.16)" }}
-              />
-              <IconButton
-                icon="share-outline"
-                label="Share verse"
-                onPress={shareDailyVerse}
-                disabled={!verseText}
-                color="#FFFFFF"
-                style={{ backgroundColor: "rgba(255,255,255,0.16)" }}
-              />
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <BText variant="caption" color="#D6DCE8">
+                {getGreeting()}
+              </BText>
+              <View style={{ flexDirection: "row", gap: space.xs }}>
+                <IconButton
+                  icon={copiedVerse ? "checkmark" : "copy-outline"}
+                  label={copiedVerse ? "Verse copied" : "Copy verse"}
+                  onPress={copyDailyVerse}
+                  disabled={!verseText}
+                  color="#FFFFFF"
+                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+                />
+                <IconButton
+                  icon="headset-outline"
+                  label="Listen to verse"
+                  onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
+                  color="#FFFFFF"
+                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+                />
+                <IconButton
+                  icon="share-outline"
+                  label="Share verse"
+                  onPress={shareDailyVerse}
+                  disabled={!verseText}
+                  color="#FFFFFF"
+                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+                />
+              </View>
             </View>
+          </PhotoHero>
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: space.md,
+              left: space.md,
+              height: 28,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              borderRadius: radius.pill,
+              backgroundColor: "rgba(13,21,48,0.5)",
+            }}
+          >
+            <Ionicons name="image-outline" size={14} color="#FFFFFF" />
+            <BText variant="caption" color="#FFFFFF">
+              New photo daily
+            </BText>
           </View>
+          {dailyPhoto.credit ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Photo by ${dailyPhoto.credit.author}, ${dailyPhoto.credit.license}, on Wikimedia Commons. Opens the photo page.`}
+              onPress={() => Linking.openURL(dailyPhoto.credit.url)}
+              style={{ minHeight: 32, justifyContent: "center", paddingTop: space.xs }}
+            >
+              <BText variant="caption" soft numberOfLines={1}>
+                Photo: {dailyPhoto.credit.author} {"\u00B7"} {dailyPhoto.credit.license} {"\u00B7"} Wikimedia Commons
+              </BText>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+          <QuickAction
+            icon="create-outline"
+            label="Note"
+            onPress={() =>
+              navigation.navigate("NoteEditor", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+              })
+            }
+          />
+          <QuickAction icon="heart-outline" label="Prayer" onPress={() => navigation.navigate("PrayerEditor")} />
+          <QuickAction
+            icon="school-outline"
+            label="Memorize"
+            onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "memory" } })}
+          />
+          <QuickAction
+            icon="image-outline"
+            label="Verse image"
+            disabled={!verseText}
+            onPress={() =>
+              navigation.navigate("VerseCard", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+                text: verseText,
+                versionAbbr: verseAbbr,
+              })
+            }
+          />
         </View>
 
         <Pressable

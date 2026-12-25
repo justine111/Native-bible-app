@@ -5,18 +5,20 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/img/versea.png",
+    "icon": "./assets/img/versea.jpg",
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.example.bibleapp"
+      "bundleIdentifier": "com.example.bibleapp",
+      "icon": "./assets/img/versea.jpg"
     },
     "android": {
       "package": "com.example.bibleapp",
+      "icon": "./assets/img/versea.jpg",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/img/versea.png",
+        "foregroundImage": "./assets/img/versea.jpg",
         "backgroundColor": "#06133C"
       }
     },
@@ -30,13 +32,18 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/img/versea.png",
+          "image": "./assets/img/versea.jpg",
           "imageWidth": 260,
           "resizeMode": "contain",
           "backgroundColor": "#06133C"
         }
       ],
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e6a56b00-e038-4b8f-bd5b-e6e5a5dcca8d"
+      }
+    }
   }
 }

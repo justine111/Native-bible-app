@@ -36,7 +36,7 @@ const dark = {
   accentWarm: "#FFC744",
   secondary: "#9EB7F4",
   rose: "#D68B9D",
-  header: "#020B31",
+  header: "#FFFFFF",
   cardGradient: "linear-gradient(135deg, #0C1740 0%, #1B2854 100%)",
   onAccent: "#07153A",
   danger: "#F3A6A0",

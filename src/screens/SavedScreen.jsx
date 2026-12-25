@@ -1,20 +1,19 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { FlatList, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
+  Button,
   Card,
   CardAction,
   CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
   EmptyState,
   Field,
+  IconButton,
   Screen,
-  Sheet,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -24,45 +23,62 @@ import {
   space,
   useTheme,
 } from "../beui";
-import { Button, IconButton } from "../components/vui";
-import NoteEditorSheet from "../components/NoteEditorSheet";
+import { NoteCard, PrayerCard } from "../components/SavedCards";
 import { formatRef } from "../data/books";
-import {
-  listBookmarks,
-  listHighlights,
-  listNotes,
-  toggleBookmark,
-} from "../db/queries";
+import { listBookmarks, listHighlights, listNotes, toggleBookmark } from "../db/queries";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
+import { estimateNoteHeight, parseNoteBody, parseTags } from "../utils/noteText";
+
+// Two columns, each new note goes into the shorter one.
+function NotesGrid({ notes, onOpen }) {
+  const columns = [[], []];
+  const heights = [0, 0];
+  notes.forEach((note) => {
+    const c = heights[0] <= heights[1] ? 0 : 1;
+    columns[c].push(note);
+    heights[c] += estimateNoteHeight(note) + space.sm;
+  });
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
+      {columns.map((column, index) => (
+        <View key={index} style={{ flex: 1, gap: space.sm }}>
+          {column.map((note) => (
+            <NoteCard key={note.id} note={note} onPress={() => onOpen(note)} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <BText variant="label" soft style={{ marginTop: space.xs, marginBottom: space.xs, textTransform: "uppercase", letterSpacing: 1 }}>
+      {children}
+    </BText>
+  );
+}
 
 export default function SavedScreen({ navigation, route }) {
   const t = useTheme();
   const version = useSettings((s) => s.version);
   const prayers = useVigilStore((s) => s.prayers);
-  const addPrayer = useVigilStore((s) => s.addPrayer);
-  const togglePrayerAnswered = useVigilStore((s) => s.togglePrayerAnswered);
-  const deletePrayer = useVigilStore((s) => s.deletePrayer);
+  const markPrayed = useVigilStore((s) => s.markPrayed);
 
   const [tab, setTab] = useState(route.params?.tab || "prayers");
   const [notes, setNotes] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
   const [highlights, setHighlights] = useState([]);
-  const [editing, setEditing] = useState(null);
-  const [prayerSheet, setPrayerSheet] = useState(false);
-  const [prayerTitle, setPrayerTitle] = useState("");
-  const [prayerBody, setPrayerBody] = useState("");
+  const [query, setQuery] = useState("");
+  const [activeTag, setActiveTag] = useState(null);
 
   useEffect(() => {
     if (route.params?.tab) setTab(route.params.tab);
   }, [route.params?.tab]);
 
   const load = useCallback(async () => {
-    const [n, b, h] = await Promise.all([
-      listNotes(),
-      listBookmarks(version),
-      listHighlights(version),
-    ]);
+    const [n, b, h] = await Promise.all([listNotes(), listBookmarks(version), listHighlights(version)]);
     setNotes(n);
     setBookmarks(b);
     setHighlights(h);
@@ -71,166 +87,43 @@ export default function SavedScreen({ navigation, route }) {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const open = (book, chapter, verse) =>
-    navigation.navigate("Tabs", {
-      screen: "Bible",
-      params: { book, chapter, verse },
-    });
+    navigation.navigate("Tabs", { screen: "Bible", params: { book, chapter, verse } });
 
-  let data = notes;
-  if (tab === "prayers") data = prayers;
-  if (tab === "bookmarks") data = bookmarks;
-  if (tab === "highlights") data = highlights;
+  const allTags = useMemo(() => [...new Set(notes.flatMap((n) => parseTags(n.tags)))].sort(), [notes]);
+  const q = query.trim().toLowerCase();
+
+  const visibleNotes = useMemo(
+    () =>
+      notes.filter((n) => {
+        if (activeTag && !parseTags(n.tags).includes(activeTag)) return false;
+        if (!q) return true;
+        const { text, todos } = parseNoteBody(n.body);
+        return [n.title, text, todos.map((x) => x.text).join(" "), n.tags].join(" ").toLowerCase().includes(q);
+      }),
+    [notes, q, activeTag]
+  );
+  const pinned = visibleNotes.filter((n) => n.pinned);
+  const others = visibleNotes.filter((n) => !n.pinned);
+
+  const visiblePrayers = useMemo(
+    () => prayers.filter((p) => !q || `${p.title} ${p.body}`.toLowerCase().includes(q)),
+    [prayers, q]
+  );
+  const activePrayers = visiblePrayers.filter((p) => !p.answered);
+  const answeredPrayers = visiblePrayers.filter((p) => p.answered);
 
   const empty = {
-    prayers: [
-      "heart-outline",
-      "No prayers yet",
-      "Record a prayer request and mark it answered in sage when God moves.",
-    ],
-    notes: [
-      "create-outline",
-      "No notes yet",
-      "Tap any verse and choose Add note, or start a journal entry.",
-    ],
-    bookmarks: [
-      "bookmark-outline",
-      "No bookmarks yet",
-      "Tap a verse and choose Bookmark to keep your place.",
-    ],
-    highlights: [
-      "color-wand-outline",
-      "No highlights yet",
-      "Tap a verse and pick a color.",
-    ],
+    prayers: ["heart-outline", "No prayers yet", "Write a prayer, set a reminder, and mark it answered when God moves."],
+    notes: ["create-outline", "No notes yet", "Tap New to write one, or tap any verse and choose Note."],
+    bookmarks: ["bookmark-outline", "No bookmarks yet", "Tap a verse and choose Bookmark to keep your place."],
+    highlights: ["color-wand-outline", "No highlights yet", "Tap a verse and pick a color."],
   }[tab];
 
-  const renderItem = ({ item }) => {
-    if (tab === "prayers") {
-      const answered = !!item.answered;
-      return (
-        <Card
-          size="compact"
-          variant={answered ? "muted" : "outlined"}
-          style={
-            answered
-              ? {
-                  borderWidth: 1,
-                  borderColor: t.secondary,
-                }
-              : undefined
-          }
-        >
-          <CardHeader>
-            <View style={{ flex: 1, gap: 4 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                {answered ? (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingHorizontal: 8,
-                      paddingVertical: 2,
-                      borderRadius: radius.pill,
-                      backgroundColor: t.mode === "dark" ? "rgba(159,209,182,0.16)" : "rgba(64,129,106,0.14)",
-                    }}
-                  >
-                    <Ionicons name="checkmark-circle" size={13} color={t.secondary} />
-                    <BText variant="caption" color={t.secondary} style={{ fontFamily: fonts.uiSemibold, fontSize: 11 }}>
-                      Answered
-                    </BText>
-                  </View>
-                ) : null}
-              </View>
-              <CardTitle>{item.title}</CardTitle>
-            </View>
-            <CardAction>
-              <IconButton
-                icon={answered ? "checkmark-circle" : "checkmark-circle-outline"}
-                label={answered ? "Mark active" : "Mark answered"}
-                color={answered ? t.secondary : t.inkSoft}
-                size={20}
-                onPress={() => togglePrayerAnswered(item.id)}
-              />
-            </CardAction>
-          </CardHeader>
-          {item.body ? (
-            <CardContent>
-              <CardDescription style={answered ? { color: t.ink } : undefined}>
-                {item.body}
-              </CardDescription>
-            </CardContent>
-          ) : null}
-          <CardFooter style={{ justifyContent: "space-between" }}>
-            <Button
-              small
-              variant="ghost"
-              icon={answered ? "refresh-outline" : "checkmark-outline"}
-              label={answered ? "Reopen prayer" : "Mark answered"}
-              onPress={() => togglePrayerAnswered(item.id)}
-              style={{ paddingHorizontal: 0 }}
-            />
-            <IconButton
-              icon="trash-outline"
-              label="Delete prayer"
-              color={t.inkSoft}
-              size={17}
-              onPress={() =>
-                Alert.alert("Delete prayer?", "This removes it from your prayer journal.", [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Delete", style: "destructive", onPress: () => deletePrayer(item.id) },
-                ])
-              }
-            />
-          </CardFooter>
-        </Card>
-      );
-    }
-    if (tab === "notes") {
-      const linked = item.book && item.chapter;
-      return (
-        <Card
-          accessibilityRole="button"
-          onPress={() => setEditing(item)}
-          size="compact"
-        >
-          <CardHeader>
-            <CardTitle>
-              {item.title ||
-                (linked
-                  ? formatRef(item.book, item.chapter, item.verse)
-                  : "Untitled note")}
-            </CardTitle>
-          </CardHeader>
-          {item.body ? (
-            <CardContent>
-              <CardDescription numberOfLines={3}>
-                {item.body}
-              </CardDescription>
-            </CardContent>
-          ) : null}
-          {linked ? (
-            <CardFooter>
-              <Button
-                small
-                variant="ghost"
-                icon="arrow-forward"
-                label={`Open ${formatRef(item.book, item.chapter, item.verse)}`}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  open(item.book, item.chapter, item.verse);
-                }}
-                style={{ paddingHorizontal: 0 }}
-              />
-            </CardFooter>
-          ) : null}
-        </Card>
-      );
-    }
+  const renderVerseItem = (item) => {
     const isHighlight = tab === "highlights";
     return (
       <Card
@@ -245,9 +138,7 @@ export default function SavedScreen({ navigation, route }) {
         }
       >
         <CardHeader>
-          <CardTitle>
-            {formatRef(item.book, item.chapter, item.verse)}
-          </CardTitle>
+          <CardTitle>{formatRef(item.book, item.chapter, item.verse)}</CardTitle>
           {!isHighlight ? (
             <CardAction>
               <IconButton
@@ -266,14 +157,7 @@ export default function SavedScreen({ navigation, route }) {
         </CardHeader>
         {item.text ? (
           <CardContent>
-            <BText
-              style={{
-                fontFamily: fonts.scripture,
-                fontSize: 15,
-                lineHeight: 23,
-              }}
-              numberOfLines={4}
-            >
+            <BText style={{ fontFamily: fonts.scripture, fontSize: 15, lineHeight: 23 }} numberOfLines={4}>
               {item.text}
             </BText>
           </CardContent>
@@ -282,41 +166,60 @@ export default function SavedScreen({ navigation, route }) {
     );
   };
 
+  let data;
+  let renderItem;
+  if (tab === "notes") {
+    data = visibleNotes.length ? [{ key: "notes-grid" }] : [];
+    renderItem = () => (
+      <View style={{ gap: space.sm }}>
+        {pinned.length ? (
+          <>
+            <SectionLabel>Pinned</SectionLabel>
+            <NotesGrid notes={pinned} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} />
+            {others.length ? <SectionLabel>Notes</SectionLabel> : null}
+          </>
+        ) : null}
+        {others.length ? <NotesGrid notes={others} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} /> : null}
+      </View>
+    );
+  } else if (tab === "prayers") {
+    data = visiblePrayers.length ? [{ key: "prayers" }] : [];
+    renderItem = () => (
+      <View style={{ gap: space.sm }}>
+        {activePrayers.length ? <SectionLabel>Praying ({activePrayers.length})</SectionLabel> : null}
+        {activePrayers.map((p) => (
+          <PrayerCard
+            key={p.id}
+            prayer={p}
+            onPress={() => navigation.navigate("PrayerEditor", { id: p.id })}
+            onPray={() => markPrayed(p.id)}
+          />
+        ))}
+        {answeredPrayers.length ? <SectionLabel>Answered ({answeredPrayers.length})</SectionLabel> : null}
+        {answeredPrayers.map((p) => (
+          <PrayerCard key={p.id} prayer={p} onPress={() => navigation.navigate("PrayerEditor", { id: p.id })} />
+        ))}
+      </View>
+    );
+  } else {
+    data = tab === "bookmarks" ? bookmarks : highlights;
+    renderItem = ({ item }) => renderVerseItem(item);
+  }
+
+  const showSearch = tab === "notes" || tab === "prayers";
+  const showFab = showSearch;
+
   return (
     <Screen>
       <FlatList
         data={data}
-        keyExtractor={(item, i) =>
-          `${tab}:${item.id ?? `${item.book}:${item.chapter}:${item.verse}`}:${i}`
-        }
-        contentContainerStyle={{ padding: space.lg, gap: space.md }}
+        keyExtractor={(item, i) => `${tab}:${item.key ?? item.id ?? `${item.book}:${item.chapter}:${item.verse}`}:${i}`}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: space.lg, paddingBottom: 110, gap: space.md }}
         ListHeaderComponent={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <BText variant="display" style={{ flex: 1 }}>
-                Saved
-              </BText>
-              {tab === "notes" ? (
-                <Button
-                  small
-                  icon="add"
-                  label="New note"
-                  onPress={() => setEditing({})}
-                />
-              ) : tab === "prayers" ? (
-                <Button
-                  small
-                  icon="add"
-                  label="New prayer"
-                  onPress={() => setPrayerSheet(true)}
-                />
-              ) : null}
-            </View>
-            <Tabs
-              value={tab}
-              onValueChange={setTab}
-              variant="segment"
-            >
+            <BText variant="display">Saved</BText>
+            <Tabs value={tab} onValueChange={setTab} variant="segment">
               <TabsList className="w-full" stretch>
                 <TabsTrigger value="prayers">Prayers</TabsTrigger>
                 <TabsTrigger value="notes">Notes</TabsTrigger>
@@ -324,52 +227,90 @@ export default function SavedScreen({ navigation, route }) {
                 <TabsTrigger value="highlights">Highlights</TabsTrigger>
               </TabsList>
             </Tabs>
+            {showSearch ? (
+              <View
+                style={{
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  paddingHorizontal: space.md,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  borderRadius: 24,
+                  backgroundColor: t.surface,
+                }}
+              >
+                <Ionicons name="search" size={18} color={t.inkSoft} />
+                <Field
+                  accessibilityLabel={tab === "notes" ? "Search notes" : "Search prayers"}
+                  placeholder={tab === "notes" ? "Search notes" : "Search prayers"}
+                  value={query}
+                  onChangeText={setQuery}
+                  autoCorrect={false}
+                  style={{ flex: 1, borderWidth: 0, backgroundColor: "transparent", minHeight: 44, paddingHorizontal: 0 }}
+                />
+                {query ? <IconButton icon="close" label="Clear search" size={18} onPress={() => setQuery("")} /> : null}
+              </View>
+            ) : null}
+            {tab === "notes" && allTags.length ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+                {[null, ...allTags].map((tag) => {
+                  const selected = activeTag === tag;
+                  return (
+                    <Pressable
+                      key={tag || "all"}
+                      onPress={() => setActiveTag(tag)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={{
+                        height: 34,
+                        paddingHorizontal: 14,
+                        borderRadius: radius.pill,
+                        justifyContent: "center",
+                        borderWidth: 1,
+                        borderColor: selected ? t.accent : t.line,
+                        backgroundColor: selected ? t.accentSoft : "transparent",
+                      }}
+                    >
+                      <BText variant="label" color={selected ? t.accent : t.ink}>
+                        {tag ? `#${tag}` : "All"}
+                      </BText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
-          <EmptyState icon={empty[0]} title={empty[1]} body={empty[2]} />
+          q || activeTag ? (
+            <EmptyState icon="search" title="Nothing found" body="Try a different word or tag." />
+          ) : (
+            <EmptyState icon={empty[0]} title={empty[1]} body={empty[2]} />
+          )
         }
         renderItem={renderItem}
       />
-      <NoteEditorSheet
-        visible={!!editing}
-        note={editing}
-        onClose={() => setEditing(null)}
-        onSaved={() => {
-          setEditing(null);
-          load();
-        }}
-      />
-      <Sheet
-        visible={prayerSheet}
-        onClose={() => setPrayerSheet(false)}
-        title="New prayer"
-      >
-        <View style={{ gap: space.md }}>
-          <Field
-            placeholder="Prayer title (e.g. Wisdom for today)"
-            value={prayerTitle}
-            onChangeText={setPrayerTitle}
-          />
-          <Field
-            placeholder="Write your prayer or request…"
-            value={prayerBody}
-            onChangeText={setPrayerBody}
-            multiline
-          />
+      {showFab ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", right: space.lg, bottom: space.lg }}>
           <Button
-            icon="heart-outline"
-            label="Save prayer"
-            disabled={!prayerTitle.trim() && !prayerBody.trim()}
-            onPress={() => {
-              addPrayer(prayerTitle, prayerBody);
-              setPrayerTitle("");
-              setPrayerBody("");
-              setPrayerSheet(false);
+            icon="add"
+            label={tab === "notes" ? "New note" : "New prayer"}
+            onPress={() => navigation.navigate(tab === "notes" ? "NoteEditor" : "PrayerEditor")}
+            style={{
+              height: 56,
+              borderRadius: 28,
+              paddingHorizontal: 22,
+              shadowColor: "#000",
+              shadowOpacity: 0.25,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 6,
             }}
           />
         </View>
-      </Sheet>
+      ) : null}
     </Screen>
   );
 }
