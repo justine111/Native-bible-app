@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "../beui/Icon";
 import Animated, { FadeIn } from 'react-native-reanimated';
 import {
   BText,
@@ -17,7 +17,7 @@ const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, me
   const t = useTheme();
   const fontFamily = scriptureFont === 'serif' ? fonts.fallbackSerif : scriptureFont === 'sans' ? fonts.ui : fonts.scripture;
   const boldFontFamily = scriptureFont === 'serif' ? 'serif' : scriptureFont === 'sans' ? fonts.uiSemibold : fonts.scriptureBold;
-  const size = 18 * scale;
+  const size = 20 * scale;
   const background = fill !== 'transparent' ? fill : current ? t.accentSoft : 'transparent';
   return (
     <Pressable
@@ -65,36 +65,19 @@ const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, me
   );
 });
 
-function ChapterHeading({ book, chapter, versionAbbr, count, backgroundColor, inkColor, accentColor }) {
-  const t = useTheme();
+function ChapterHeading({ book, chapter, versionAbbr, count, backgroundColor, inkColor }) {
   const b = getBook(book);
   return (
-    <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg, backgroundColor }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <View style={{ width: 22, height: 2, borderRadius: 1, backgroundColor: t.accentWarm }} />
-        <BText variant="caption" color={inkColor} style={{ letterSpacing: 1.2, textTransform: 'uppercase' }}>
-          {b.name}
-        </BText>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md, marginTop: space.xs }}>
-        <Text
-          style={{
-            color: accentColor,
-            fontFamily: fonts.scriptureBold,
-            fontSize: 64,
-            lineHeight: 70,
-            letterSpacing: -1.5,
-          }}
-        >
-          {chapter}
-        </Text>
-        <View style={{ paddingBottom: 10, gap: 2 }}>
-          <BText variant="label" color={accentColor}>CHAPTER</BText>
-          <BText variant="caption" color={inkColor}>
-            {versionAbbr} {'\u2022'} {count} verses
-          </BText>
-        </View>
-      </View>
+    <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg, backgroundColor, gap: 4 }}>
+      <BText variant="caption" color={inkColor} style={{ letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.uiSemibold }}>
+        {b.name}
+      </BText>
+      <Text style={{ color: inkColor, fontFamily: fonts.scriptureBold, fontSize: 34, lineHeight: 40, letterSpacing: -0.5 }}>
+        Chapter {chapter}
+      </Text>
+      <BText variant="caption" color={inkColor} style={{ opacity: 0.7 }}>
+        {versionAbbr} {'\u2022'} {count} verses
+      </BText>
     </View>
   );
 }
@@ -197,7 +180,7 @@ export default function ChapterView({
   const renderItem = useCallback(
     ({ item, index }) => {
       if (paragraphMode) {
-        const size = 18 * fontScale;
+        const size = 20 * fontScale;
         return (
           <Text style={{ paddingHorizontal: space.lg, color: readingColors.ink, fontFamily: scriptureFontFamily, fontSize: size, lineHeight: size * lineSpacing }}>
             {item.map((verse, verseIndex) => {

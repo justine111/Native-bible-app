@@ -40,15 +40,15 @@ const VARIANTS: Record<CardVariant, string> = {
 // The root owns the vertical padding and the gap between parts; each part pads
 // itself horizontally, so any part can be left out without others losing edges.
 const ROOT_SIZES: Record<CardSize, string> = {
-  default: "gap-4 py-5",
-  compact: "gap-3 py-3",
+  default: "gap-3 py-4",
+  compact: "gap-2.5 py-3",
 };
 const INSETS: Record<CardSize, string> = {
-  default: "px-5",
+  default: "px-4",
   compact: "px-4",
 };
 
-const RADIUS = 24;
+const RADIUS = 16;
 const PRESS_SCALE = 0.985;
 const SELECT_FADE = { duration: 200, reduceMotion: motion.fade.reduceMotion };
 
@@ -111,7 +111,7 @@ export function Card({
   }));
   const ringStyle = useAnimatedStyle(() => ({ opacity: selection.value }));
 
-  const surface = `rounded-3xl shadow-sm ${VARIANTS[variant]} ${ROOT_SIZES[size]} ${disabled ? "opacity-50" : ""} ${className}`;
+  const surface = `rounded-2xl ${VARIANTS[variant]} ${ROOT_SIZES[size]} ${disabled ? "opacity-50" : ""} ${className}`;
   const ring = (
     <Animated.View
       style={[styles.ring, { borderColor: ringColor }, ringStyle]}
@@ -125,7 +125,7 @@ export function Card({
           {...(props as ViewProps)}
           ref={ref}
           className={surface}
-          style={[{ borderWidth: StyleSheet.hairlineWidth, borderColor, elevation: 2 }, style]}
+          style={[{ borderWidth: 1, borderColor }, style]}
         >
           {children}
           {ring}
@@ -148,7 +148,7 @@ export function Card({
             disabled: disabled ?? false,
           }}
           className={surface}
-          style={[{ borderWidth: StyleSheet.hairlineWidth, borderColor, elevation: 2 }, style]}
+          style={[{ borderWidth: 1, borderColor }, style]}
           onPress={onPress}
           onPressIn={(event) => {
             pressed.value = 1;

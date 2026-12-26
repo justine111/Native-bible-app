@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "../beui/Icon";
 import { BText, Card, CardContent, CardHeader, CardTitle, space, useTheme } from '../beui';
 import { BOOKS } from '../data/books';
 import { getCategory } from '../data/bookCategories';

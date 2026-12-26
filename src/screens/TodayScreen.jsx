@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from "react";
 import { Image, Linking, Pressable, ScrollView, Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Ionicons } from "@expo/vector-icons";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import Ionicons from "../beui/Icon";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
@@ -14,10 +15,14 @@ import {
 } from "../beui";
 import { Button, IconButton } from "../components/vui";
 import PhotoHero from "../components/PhotoHero";
+import StoryCover from "../components/StoryCover";
 import { formatRef, getBook } from "../data/books";
-import { getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
+import { getCategory } from "../data/bookCategories";
+import { DAILY_BACKGROUNDS, getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
+import { getStory, getStoryVideoThumbnail } from "../data/stories";
 import { getVerseText } from "../db/queries";
 import { useDailyPhoto } from "../hooks/useDailyPhoto";
+import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { getCatchUpReading } from "../services/readingPlan";
 import { useSettings } from "../store/settings";
@@ -33,20 +38,10 @@ const DAILY_VERSES = [
   { book: 46, chapter: 13, verse: 13 },
 ];
 
-const STORY_TILES = [
-  { id: "goliath", title: "David and\nGoliath", color: "#34766B" },
-  { id: "jonah", title: "Jonah and\nthe great fish", color: "#60458C" },
-  { id: "prodigal", title: "The prodigal\nson", color: "#A13C5A" },
-];
+const STORY_IDS = ["goliath", "jonah", "prodigal"];
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-function QuickAction({ icon, label, onPress, disabled }) {
+// Story-style shortcuts built from today's verse. Each one opens a different way to spend a minute with it.
+function StoryRing({ image, label, onPress, disabled }) {
   const t = useTheme();
   return (
     <Pressable
@@ -56,32 +51,89 @@ function QuickAction({ icon, label, onPress, disabled }) {
       accessibilityLabel={label}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: 84,
+        maxWidth: 76,
         alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: t.line,
-        backgroundColor: pressed ? t.surfaceAlt : t.surface,
-        opacity: disabled ? 0.45 : 1,
+        gap: 6,
+        opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
       })}
     >
       <View
         style={{
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: t.accentSoft,
+          width: 68,
+          height: 68,
+          borderRadius: 34,
+          borderWidth: 2.5,
+          borderColor: t.accent,
+          padding: 2.5,
         }}
       >
-        <Ionicons name={icon} size={20} color={t.accent} />
+        <Image source={image} resizeMode="cover" style={{ flex: 1, borderRadius: 31 }} />
       </View>
-      <BText variant="caption" style={{ fontWeight: "700" }}>
+      <BText variant="caption" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
         {label}
       </BText>
+    </Pressable>
+  );
+}
+
+function Section({ index, reduced, children, style }) {
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeInDown.duration(300).delay(index * 50)}
+      style={style}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function StoryTile({ story, onPress, allowOnline }) {
+  const thumbnail = allowOnline ? getStoryVideoThumbnail(story.id) : null;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Play story: ${story.title}`}
+      style={({ pressed }) => ({
+        width: 148,
+        borderRadius: radius.md,
+        overflow: "hidden",
+        opacity: pressed ? 0.88 : 1,
+      })}
+    >
+      <StoryCover story={story} showTitle={false} aspectRatio={148 / 190} thumbnail={thumbnail} />
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          padding: space.md,
+          paddingTop: space.xl,
+          backgroundColor: "rgba(10,16,32,0.55)",
+        }}
+      >
+        <BText numberOfLines={2} style={{ color: "#FFFFFF", fontFamily: fonts.uiSemibold, fontSize: 14, lineHeight: 18 }}>
+          {story.title}
+        </BText>
+      </View>
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: space.sm,
+          left: space.sm,
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "rgba(10,16,32,0.5)",
+        }}
+      >
+        <Ionicons name="play" size={13} color="#FFFFFF" />
+      </View>
     </Pressable>
   );
 }
@@ -183,6 +235,12 @@ export default function TodayScreen({ navigation }) {
 
   const dayNumber = plan ? Math.min(plan.elapsedDays + 1, plan.durationDays) : 0;
   const planProgress = plan ? plan.completedCount / plan.totalCount : 0;
+  const reduced = useReducedMotionPreference();
+  const allowOnline = useSettings((state) => state.allowOnlineContent);
+  const day = getLocalDayNumber();
+  const ringImage = (offset) => DAILY_BACKGROUNDS[(day + offset) % DAILY_BACKGROUNDS.length];
+  const firstReading = plan && plan.readings.length ? plan.readings[0] : null;
+  const planCategory = getCategory(firstReading ? firstReading.book : 43, t.mode);
 
   return (
     <Screen>
@@ -190,9 +248,9 @@ export default function TodayScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: space.lg,
-          paddingTop: space.md,
+          paddingTop: space.sm,
           paddingBottom: space.xxl,
-          gap: space.md,
+          gap: space.lg,
         }}
       >
         <View
@@ -201,60 +259,101 @@ export default function TodayScreen({ navigation }) {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: space.sm,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Image
-              source={require("../../assets/img/versea.jpg")}
+              source={require("../../assets/img/versea.png")}
               resizeMode="contain"
-              style={{ width: 29, height: 29, borderRadius: 14.5 }}
+              style={{ width: 28, height: 28, borderRadius: 8 }}
             />
-            <BText variant="title" style={{ fontSize: 26, color: t.header }}>
+            <BText variant="title" style={{ color: t.header }}>
               Versea
             </BText>
           </View>
-          <View
-            accessibilityLabel={`${streakDays} day reading streak`}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 7,
-              height: 40,
-              paddingHorizontal: 13,
-              borderRadius: radius.pill,
-              backgroundColor: t.surface,
-              borderWidth: 1,
-              borderColor: t.line,
-            }}
-          >
-            <Ionicons name="ellipse" size={11} color={t.accentWarm} />
-            <BText variant="label" style={{ fontSize: 13 }}>
-              {streakDays} day streak
-            </BText>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View
+              accessibilityLabel={`${streakDays} day reading streak`}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                height: 36,
+                paddingHorizontal: 12,
+                marginRight: space.xs,
+                borderRadius: radius.pill,
+                backgroundColor: t.surfaceAlt,
+              }}
+            >
+              <Ionicons name="flame" size={16} color={t.accentWarm} />
+              <BText variant="label">{streakDays}</BText>
+            </View>
+            <IconButton icon="search-outline" label="Search" onPress={() => navigation.navigate("Search")} />
+            <IconButton icon="settings-outline" label="Settings" onPress={() => navigation.navigate("Settings")} />
           </View>
         </View>
 
-        <View>
+        <Section
+          index={0}
+          reduced={reduced}
+          style={{ width: "100%", flexDirection: "row", gap: space.xs }}
+        >
+          <StoryRing
+            image={ringImage(0)}
+            label="Verse"
+            disabled={!verseText}
+            onPress={() =>
+              navigation.navigate("VerseCard", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+                text: verseText,
+                versionAbbr: verseAbbr,
+              })
+            }
+          />
+          <StoryRing
+            image={ringImage(5)}
+            label="Prayer"
+            onPress={() =>
+              navigation.navigate("PrayerEditor", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+                category: "thanks",
+              })
+            }
+          />
+          <StoryRing
+            image={ringImage(10)}
+            label="Reflect"
+            onPress={() =>
+              navigation.navigate("NoteEditor", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+                title: `Reflecting on ${verseReference}`,
+              })
+            }
+          />
+          <StoryRing
+            image={ringImage(15)}
+            label="Listen"
+            onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
+          />
+        </Section>
+
+        <Section index={1} reduced={reduced}>
           <PhotoHero
             source={dailyPhoto.source || getDailyBackground()}
             fallbackSource={getDailyBackground()}
-            style={{ height: 340 }}
+            style={{ height: 300 }}
           >
             <BText
-              variant="caption"
-              color="#F2C46D"
-              style={{ letterSpacing: 1.3, textTransform: "uppercase" }}
-            >
-              Verse of the day
-            </BText>
-            <BText
-              variant="title"
-              color="#FFFFFF"
               numberOfLines={7}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ fontFamily: fonts.scriptureBold, fontSize: 25, lineHeight: 33 }}
+              style={{ color: "#FFFFFF", fontFamily: fonts.scriptureBold, fontSize: 26, lineHeight: 34, letterSpacing: -0.2 }}
             >
               {verseLoading
                 ? "Preparing today\u2019s verse\u2026"
@@ -262,36 +361,36 @@ export default function TodayScreen({ navigation }) {
                   ? `Could not load today\u2019s verse: ${String(verseError.message || verseError)}`
                   : verseText || "This verse is not available in the selected offline version."}
             </BText>
-            <BText variant="label" color="#E7ECF6">
-              {verseReference} {"\u00B7"} {verseAbbr}
-            </BText>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <BText variant="caption" color="#D6DCE8">
-                {getGreeting()}
+              <BText variant="label" color="#E7ECF6">
+                {verseReference} {"\u00B7"} {verseAbbr}
               </BText>
               <View style={{ flexDirection: "row", gap: space.xs }}>
+                <IconButton
+                  icon="headset-outline"
+                  label="Listen to verse"
+                  onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
+                  size={20}
+                  color="#FFFFFF"
+                  style={{ width: 40, height: 40, backgroundColor: "rgba(255,255,255,0.2)" }}
+                />
                 <IconButton
                   icon={copiedVerse ? "checkmark" : "copy-outline"}
                   label={copiedVerse ? "Verse copied" : "Copy verse"}
                   onPress={copyDailyVerse}
                   disabled={!verseText}
+                  size={20}
                   color="#FFFFFF"
-                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
-                />
-                <IconButton
-                  icon="headset-outline"
-                  label="Listen to verse"
-                  onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
-                  color="#FFFFFF"
-                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+                  style={{ width: 40, height: 40, backgroundColor: "rgba(255,255,255,0.2)" }}
                 />
                 <IconButton
                   icon="share-outline"
                   label="Share verse"
                   onPress={shareDailyVerse}
                   disabled={!verseText}
+                  size={20}
                   color="#FFFFFF"
-                  style={{ backgroundColor: "rgba(255,255,255,0.18)" }}
+                  style={{ width: 40, height: 40, backgroundColor: "rgba(255,255,255,0.2)" }}
                 />
               </View>
             </View>
@@ -302,18 +401,18 @@ export default function TodayScreen({ navigation }) {
               position: "absolute",
               top: space.md,
               left: space.md,
-              height: 28,
+              height: 26,
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              paddingHorizontal: 12,
+              paddingHorizontal: 10,
               borderRadius: radius.pill,
-              backgroundColor: "rgba(13,21,48,0.5)",
+              backgroundColor: "rgba(10,16,32,0.45)",
             }}
           >
-            <Ionicons name="image-outline" size={14} color="#FFFFFF" />
-            <BText variant="caption" color="#FFFFFF">
-              New photo daily
+            <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" />
+            <BText variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
+              Verse of the day
             </BText>
           </View>
           {dailyPhoto.credit ? (
@@ -328,233 +427,138 @@ export default function TodayScreen({ navigation }) {
               </BText>
             </Pressable>
           ) : null}
-        </View>
+        </Section>
 
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <QuickAction
-            icon="create-outline"
-            label="Note"
-            onPress={() =>
-              navigation.navigate("NoteEditor", {
-                book: verseRef.book,
-                chapter: verseRef.chapter,
-                verse: verseRef.verse,
-              })
-            }
-          />
-          <QuickAction icon="heart-outline" label="Prayer" onPress={() => navigation.navigate("PrayerEditor")} />
-          <QuickAction
-            icon="school-outline"
-            label="Memorize"
-            onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "memory" } })}
-          />
-          <QuickAction
-            icon="image-outline"
-            label="Verse image"
-            disabled={!verseText}
-            onPress={() =>
-              navigation.navigate("VerseCard", {
-                book: verseRef.book,
-                chapter: verseRef.chapter,
-                verse: verseRef.verse,
-                text: verseText,
-                versionAbbr: verseAbbr,
-              })
-            }
-          />
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openReading(position.book, position.chapter)}
-          style={({ pressed }) => ({
-            minHeight: 104,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            padding: space.md,
-            borderRadius: radius.md,
-            backgroundColor: pressed ? t.surfaceAlt : t.surface,
-            borderWidth: 1,
-            borderColor: t.line,
-          })}
-        >
-          <View
-            style={{
-              width: 68,
-              height: 68,
+        <Section index={2} reduced={reduced}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openReading(position.book, position.chapter)}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.md,
+              padding: space.lg,
               borderRadius: radius.md,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: t.accentSoft,
-            }}
+              backgroundColor: pressed ? t.surfaceAlt : t.surface,
+              borderWidth: 1,
+              borderColor: t.line,
+            })}
           >
-            <BText variant="display" color={t.accent} style={{ fontSize: 36 }}>
-              {position.chapter}
-            </BText>
-          </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <BText variant="caption" soft>
-              Continue reading
-            </BText>
-            <BText variant="heading">
-              {getBook(position.book).name} {position.chapter}
-            </BText>
-            <BText variant="caption" color={t.accent}>
-              Open where you left off
-            </BText>
-          </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <BText variant="caption" soft>
+                Continue reading
+              </BText>
+              <BText variant="heading">
+                {getBook(position.book).name} {position.chapter}
+              </BText>
+              <BText variant="caption" color={t.accent}>
+                Open where you left off
+              </BText>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={t.inkSoft} />
+          </Pressable>
+        </Section>
+
+        <Section index={3} reduced={reduced}>
           <View
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: radius.pill,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: t.accent,
+              padding: space.lg,
+              gap: space.md,
+              borderRadius: radius.md,
+              backgroundColor: t.surface,
+              borderWidth: 1,
+              borderColor: t.line,
             }}
           >
-            <Ionicons name="chevron-forward" size={24} color={t.onAccent} />
-          </View>
-        </Pressable>
-
-        <View
-          style={{
-            padding: space.md,
-            gap: space.sm,
-            borderRadius: radius.md,
-            backgroundColor: t.surface,
-            borderWidth: 1,
-            borderColor: t.line,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <BText variant="heading">Today’s plan</BText>
-            <BText variant="caption" soft>
-              {plan ? `Day ${dayNumber} of ${plan.durationDays}` : "Build a daily habit"}
-            </BText>
-          </View>
-          {plan ? (
-            <>
-              <BText variant="caption" soft>
-                Read through the Bible
-              </BText>
-              <ProgressBar value={planProgress} />
-              <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
-                {planLoading ? (
-                  <BText variant="caption" soft>Loading today’s chapters…</BText>
-                ) : planError ? (
-                  <BText variant="caption" color={t.danger}>
-                    Could not load your plan: {String(planError.message || planError)}
-                  </BText>
-                ) : plan.readings.length ? (
-                  plan.readings.slice(0, 2).map((reading) => (
-                    <Button
-                      key={`${reading.book}:${reading.chapter}`}
-                      small
-                      variant="soft"
-                      label={`${getBook(reading.book).abbr} ${reading.chapter}`}
-                      onPress={() => openReading(reading.book, reading.chapter)}
-                    />
-                  ))
-                ) : (
-                  <BText variant="caption" color={t.secondary}>Your reading plan is complete.</BText>
-                )}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: planCategory.bg,
+                }}
+              >
+                <Ionicons name={planCategory.icon} size={20} color={planCategory.fg} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <BText variant="heading">Read through the Bible</BText>
+                <BText variant="caption" soft>
+                  {plan
+                    ? `Day ${dayNumber} of ${plan.durationDays}${plan.readings.length ? ` \u00B7 ${plan.readings.length} ${plan.readings.length === 1 ? "chapter" : "chapters"} today` : ""}`
+                    : planLoading
+                      ? "Checking your reading plan\u2026"
+                      : "Pick a pace and build a daily habit"}
+                </BText>
+              </View>
+              {plan && firstReading ? (
                 <Button
                   small
-                  variant="ghost"
-                  label="Open plan"
-                  icon="arrow-forward"
-                  onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "plan" } })}
-                  style={{ marginLeft: "auto" }}
+                  variant="soft"
+                  label="Read"
+                  onPress={() => openReading(firstReading.book, firstReading.chapter)}
                 />
-              </View>
-            </>
-          ) : (
-            <>
-              <BText variant="caption" soft>
-                {planLoading
-                  ? "Checking your reading plan…"
-                  : planError
-                    ? `Could not load your plan: ${String(planError.message || planError)}`
-                    : "Choose a pace and follow a plan through the whole Bible."}
+              ) : (
+                <Button
+                  small
+                  variant="soft"
+                  label={plan ? "Open" : "Plans"}
+                  onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "plan" } })}
+                />
+              )}
+            </View>
+            {plan ? <ProgressBar value={planProgress} /> : null}
+            {planError ? (
+              <BText variant="caption" color={t.danger}>
+                Could not load your plan: {String(planError.message || planError)}
               </BText>
-              <Button
-                small
-                variant="solid"
-                label="Explore plans"
-                icon="arrow-forward"
-                onPress={() => navigation.navigate("Tabs", { screen: "Study", params: { tab: "plan" } })}
-                style={{ alignSelf: "flex-start", marginTop: space.xs }}
-              />
-            </>
-          )}
-        </View>
+            ) : plan && !plan.readings.length && !planLoading ? (
+              <BText variant="caption" color={t.secondary}>
+                Your reading plan is complete.
+              </BText>
+            ) : null}
+          </View>
+        </Section>
 
-        <View style={{ gap: space.sm }}>
+        <Section index={4} reduced={reduced} style={{ gap: space.md }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <BText variant="heading">Stories</BText>
+            <BText variant="title" style={{ fontSize: 20 }}>
+              Stories
+            </BText>
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate("Tabs", { screen: "Stories" })}
               hitSlop={8}
+              style={{ minHeight: 44, justifyContent: "center" }}
             >
-              <BText variant="label" color={t.accent}>See all</BText>
+              <BText variant="label" color={t.accent}>
+                See all
+              </BText>
             </Pressable>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-            {STORY_TILES.map((story) => (
-              <Pressable
-                key={story.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Play story: ${story.title.replace("\n", " ")}`}
-                onPress={() => navigation.navigate("Story", { id: story.id })}
-                style={({ pressed }) => ({
-                  width: 164,
-                  height: 184,
-                  borderRadius: radius.md,
-                  overflow: "hidden",
-                  padding: space.md,
-                  justifyContent: "space-between",
-                  backgroundColor: story.color,
-                  opacity: pressed ? 0.88 : 1,
-                })}
-              >
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    width: 115,
-                    height: 115,
-                    borderRadius: 58,
-                    top: -35,
-                    right: -15,
-                    backgroundColor: "rgba(255,255,255,0.12)",
-                  }}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: space.md }}
+            style={{ marginHorizontal: -space.lg }}
+          >
+            <View style={{ width: space.lg - space.md }} />
+            {STORY_IDS.map((id) => {
+              const story = getStory(id);
+              return story ? (
+                <StoryTile
+                  key={id}
+                  story={story}
+                  allowOnline={allowOnline}
+                  onPress={() => navigation.navigate("Story", { id })}
                 />
-                <View
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: radius.pill,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: "rgba(255,255,255,0.2)",
-                  }}
-                >
-                  <Ionicons name="play" size={18} color="#FFFFFF" />
-                </View>
-                <BText
-                  variant="heading"
-                  color="#FFFFFF"
-                  style={{ fontFamily: fonts.scriptureBold, fontSize: 19, lineHeight: 24 }}
-                >
-                  {story.title}
-                </BText>
-              </Pressable>
-            ))}
+              ) : null;
+            })}
+            <View style={{ width: space.lg - space.md }} />
           </ScrollView>
-        </View>
+        </Section>
       </ScrollView>
     </Screen>
   );

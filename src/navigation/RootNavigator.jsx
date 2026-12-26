@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { Pressable, View } from "react-native";
 import {
   BottomTabBar,
@@ -202,7 +202,6 @@ function MiniPlayer({ onOpenBible }) {
 }
 
 function TabIcon({ name, focused, color }) {
-  const t = useTheme();
   const reducedMotion = useReducedMotionPreference();
   const scale = useSharedValue(focused ? 1 : 0.94);
 
@@ -227,12 +226,12 @@ function TabIcon({ name, focused, color }) {
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 15,
-          backgroundColor: focused ? t.accentSoft : "transparent",
+          backgroundColor: "transparent",
         },
         animStyle,
       ]}
     >
-      <Ionicons name={name} size={21} color={color} />
+      <Ionicons name={name} size={24} color={color} strokeWidth={focused ? 2.1 : 1.75} />
     </Animated.View>
   );
 }
@@ -290,7 +289,6 @@ function Tabs() {
       <Tab.Screen name="Stories" component={StoriesScreen} />
       <Tab.Screen name="Study" component={StudyScreen} />
       <Tab.Screen name="Saved" component={SavedScreen} />
-      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }
@@ -312,6 +310,7 @@ export default function RootNavigator() {
         options={{ presentation: "modal" }}
       />
       <Stack.Screen name="Story" component={StoryScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen
         name="StoryMap"
         component={StoryMapScreen}

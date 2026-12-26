@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { BText, Button, IconButton, useTheme } from "../beui";
 
 // Button and IconButton now live in beui (fixed there). This file keeps the older import

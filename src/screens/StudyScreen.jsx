@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "../beui/Icon";
 import { useFocusEffect } from '@react-navigation/native';
 import {
   BText,

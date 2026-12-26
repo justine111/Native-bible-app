@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.3",
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@expo-google-fonts/newsreader": "^0.4.1",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -30,6 +32,9 @@
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "expo-video": "~58.0.14",
+    "lucide-react-native": "^1.96.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -40,11 +45,8 @@
     "react-native-worklets": "0.13.3",
     "react-native-youtube-iframe": "^2.4.1",
     "tailwindcss": "^4.3.5",
-    "undefined": "expo-clipboard/",
     "uniwind": "^1.14.1",
-    "zustand": "^5.1.0",
-    "react": "19.3.0",
-    "react-native": "0.88.2"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

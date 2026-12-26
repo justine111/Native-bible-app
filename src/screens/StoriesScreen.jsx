@@ -7,7 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import {
   BText,
   Card,
@@ -29,7 +29,7 @@ import { getStoryVideoThumbnail, storiesByTestament } from "../data/stories";
 import { useSettings } from "../store/settings";
 import StoryCover from "../components/StoryCover";
 import PhotoHero from "../components/PhotoHero";
-import { getStoriesHeroImage } from "../data/heroImages";
+import { getStoriesHeroImage, getStoryHeroImage } from "../data/heroImages";
 
 // One story in the two-column grid. Every card has the same height: the image is
 // 16:9 and fills the full card width, and the text block has fixed line counts.
@@ -57,7 +57,13 @@ function StoryGridCard({ item, cardWidth, allowOnlineContent, onPress }) {
       })}
     >
       <View style={{ width: "100%" }}>
-        <StoryCover story={item} showTitle={false} aspectRatio={16 / 9} thumbnail={thumbnail} />
+        <StoryCover
+          story={item}
+          showTitle={false}
+          aspectRatio={16 / 9}
+          thumbnail={thumbnail}
+          fallbackSource={getStoryHeroImage(item.id)}
+        />
         <View
           pointerEvents="none"
           style={{

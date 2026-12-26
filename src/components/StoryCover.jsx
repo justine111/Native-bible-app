@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { BText, fonts, space } from "../beui";
 
 const ICONS = ["book-outline", "water-outline", "star-outline", "leaf-outline", "heart-outline", "sunny-outline", "boat-outline", "triangle-outline"];
@@ -38,6 +38,7 @@ export default function StoryCover({
   compact = false,
   showTitle = true,
   thumbnail = null,
+  fallbackSource = null,
 }) {
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const seed = hash(story.id);
@@ -45,7 +46,8 @@ export default function StoryCover({
   const background = hslToHex(hue, 0.42, 0.22 + (Math.floor(seed / 360) % 4) * 0.02);
   const accent = "#F2C46D";
   const icon = ICONS[Math.floor(seed / 360) % ICONS.length];
-  const hasThumbnail = !!thumbnail && !thumbnailFailed;
+  const hasRemoteThumbnail = !!thumbnail && !thumbnailFailed;
+  const hasFallback = !!fallbackSource;
 
   useEffect(() => {
     setThumbnailFailed(false);
@@ -63,15 +65,22 @@ export default function StoryCover({
         backgroundColor: background,
       }}
     >
-      {hasThumbnail ? (
+      {hasRemoteThumbnail ? (
         <Image
-          source={{ uri: thumbnail }}
+          source={typeof thumbnail === "string" ? { uri: thumbnail } : thumbnail}
           resizeMode="cover"
           onError={() => setThumbnailFailed(true)}
           style={StyleSheet.absoluteFillObject}
         />
       ) : null}
-      {!hasThumbnail ? (
+      {!hasRemoteThumbnail && hasFallback ? (
+        <Image
+          source={fallbackSource}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFillObject}
+        />
+      ) : null}
+      {!hasRemoteThumbnail && !hasFallback ? (
         <>
           <View
             style={{

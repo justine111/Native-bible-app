@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BText,
@@ -33,7 +33,7 @@ export default function NoteEditorScreen({ navigation, route }) {
   const version = useSettings((s) => s.version);
   const textVersion = version.startsWith("yv:") ? "kjv" : version;
 
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(params.title || "");
   const [text, setText] = useState("");
   const [todos, setTodos] = useState([]);
   const [tags, setTags] = useState([]);

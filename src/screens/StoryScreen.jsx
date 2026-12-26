@@ -128,7 +128,7 @@ export default function StoryScreen({ navigation, route }) {
 
   if (!story) return null;
   const ref = formatRef(story.book, story.chapter, story.verseStart, story.verseEnd);
-  const size = 18 * fontScale;
+  const size = 20 * fontScale;
   const scriptureFontFamily = scriptureFont === 'serif'
     ? fonts.fallbackSerif
     : scriptureFont === 'sans'

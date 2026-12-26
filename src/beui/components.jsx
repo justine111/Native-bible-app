@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "./Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
@@ -25,34 +25,35 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const VARIANTS = {
   display: {
     fontFamily: fonts.display,
-    fontSize: 32,
-    lineHeight: 42,
-    fontWeight: "500",
-    letterSpacing: -0.4,
+    fontSize: 30,
+    lineHeight: 38,
+    fontWeight: "700",
+    letterSpacing: -0.6,
   },
   title: {
-    fontFamily: fonts.heading,
-    fontSize: 23,
-    lineHeight: 32,
-    fontWeight: "600",
-    letterSpacing: -0.2,
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 30,
+    fontWeight: "700",
+    letterSpacing: -0.4,
   },
   heading: {
     fontFamily: fonts.heading,
-    fontSize: 19,
-    lineHeight: 28,
+    fontSize: 17,
+    lineHeight: 24,
     fontWeight: "600",
+    letterSpacing: -0.2,
   },
   body: {
     fontFamily: fonts.ui,
     fontSize: 16,
-    lineHeight: 26,
+    lineHeight: 25,
     fontWeight: "400",
   },
   caption: {
     fontFamily: fonts.ui,
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
     fontWeight: "400",
   },
   label: {
@@ -275,7 +276,7 @@ export function Button({
           gap: 8,
           minHeight: small ? 40 : 48,
           paddingHorizontal: small ? 14 : 20,
-          borderRadius: radius.pill,
+          borderRadius: 12,
           backgroundColor: bg,
           borderWidth: outline ? 1 : 0,
           borderColor: t.line,

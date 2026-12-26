@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { BText, Button, Field, IconButton, Screen, Sheet, fonts, radius, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
 import { getVerseText } from "../db/queries";

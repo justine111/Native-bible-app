@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, LayoutAnimation, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import {
   BText,
   Chip,
@@ -567,7 +567,7 @@ export default function ReadScreen({ navigation, route }) {
               value={scriptureFont}
               onChange={setScriptureFont}
               options={[
-                { value: "literata", label: "Fraunces" },
+                { value: "literata", label: "Newsreader" },
                 { value: "serif", label: "Serif" },
                 { value: "sans", label: "Sans" },
               ]}

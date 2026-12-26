@@ -6,7 +6,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import YoutubePlayer from "react-native-youtube-iframe";
 import { VideoView, useVideoPlayer } from "expo-video";
 import {
@@ -264,7 +264,7 @@ export default function StoryVideo({ story, navigation }) {
             small
             variant="soft"
             label="Open Settings"
-            onPress={() => navigation.navigate("Tabs", { screen: "Settings" })}
+            onPress={() => navigation.navigate("Settings")}
           />
         </Surface>
       ) : parsed ? (
@@ -333,7 +333,7 @@ export default function StoryVideo({ story, navigation }) {
                 small
                 variant="soft"
                 label="Open Settings"
-                onPress={() => navigation.navigate("Tabs", { screen: "Settings" })}
+                onPress={() => navigation.navigate("Settings")}
                 style={{ flex: 1 }}
               />
             )}

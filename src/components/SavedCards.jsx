@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "../beui/Icon";
 import { BText, IconButton, fonts, highlightFill, radius, space, useTheme } from '../beui';
 import { formatRef } from '../data/books';
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer } from '../store/vigil';

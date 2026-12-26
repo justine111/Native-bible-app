@@ -3,7 +3,7 @@ import { Alert, Platform, ScrollView, Switch, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import * as Speech from "expo-speech";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../beui/Icon";
 import { shareUserBackup } from "../services/backup";
 import {
   cancelReadingReminder,
@@ -251,7 +251,7 @@ export default function SettingsScreen() {
             <BText variant="label" style={{ marginTop: space.sm }}>Scripture font</BText>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
               {[
-                ["literata", "Fraunces"],
+                ["literata", "Newsreader"],
                 ["serif", "Serif"],
                 ["sans", "Sans"],
               ].map(([value, label]) => (

@@ -1,47 +1,47 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useColorScheme } from "react-native";
 
-// Fraunces styles scripture and display text; Plus Jakarta Sans handles controls.
+// Inter for the interface, Newsreader for scripture. Neutral surfaces, one blue accent.
 const light = {
   mode: "light",
-  bg: "#F4F6FC",
+  bg: "#F7F8FA",
   surface: "#FFFFFF",
-  surfaceAlt: "#E9EEFB",
-  ink: "#0E1B42",
-  inkSoft: "#5E6E94",
-  line: "#D8E0F2",
-  accent: "#3268E8",
-  accentSoft: "#E4ECFF",
-  accentWarm: "#F0B83B",
-  secondary: "#5273C9",
-  rose: "#D68B9D",
-  header: "#06133C",
-  cardGradient: "linear-gradient(135deg, #E5ECFF 0%, #FFF0CC 100%)",
+  surfaceAlt: "#F1F3F6",
+  ink: "#101828",
+  inkSoft: "#667085",
+  line: "#E4E7EC",
+  accent: "#2F5BEA",
+  accentSoft: "#EEF2FF",
+  accentWarm: "#F5B93A",
+  secondary: "#475467",
+  rose: "#E5586E",
+  header: "#101828",
+  cardGradient: "linear-gradient(135deg, #EEF2FF 0%, #FFF6E0 100%)",
   onAccent: "#FFFFFF",
-  danger: "#B85F5A",
-  scrim: "rgba(8,18,42,0.54)",
-  cardTitle: "#0E1B42",
+  danger: "#D92D20",
+  scrim: "rgba(16,24,40,0.55)",
+  cardTitle: "#101828",
 };
 
 const dark = {
   mode: "dark",
-  bg: "#050D2B",
-  surface: "#0C1740",
-  surfaceAlt: "#15224D",
-  ink: "#F5F7FF",
-  inkSoft: "#AFBCE0",
-  line: "#293966",
-  accent: "#7FA2FF",
-  accentSoft: "#1D2D58",
-  accentWarm: "#FFC744",
-  secondary: "#9EB7F4",
-  rose: "#D68B9D",
-  header: "#FFFFFF",
-  cardGradient: "linear-gradient(135deg, #0C1740 0%, #1B2854 100%)",
-  onAccent: "#07153A",
-  danger: "#F3A6A0",
-  scrim: "rgba(3,8,28,0.8)",
-  cardTitle: "#F5F7FF",
+  bg: "#0B0F1A",
+  surface: "#121826",
+  surfaceAlt: "#1A2133",
+  ink: "#F2F4F7",
+  inkSoft: "#98A2B3",
+  line: "#242C3F",
+  accent: "#7C9BFF",
+  accentSoft: "#1B2547",
+  accentWarm: "#FFC857",
+  secondary: "#B5C0D6",
+  rose: "#F27A8D",
+  header: "#F2F4F7",
+  cardGradient: "linear-gradient(135deg, #121826 0%, #1A2133 100%)",
+  onAccent: "#0B0F1A",
+  danger: "#F97066",
+  scrim: "rgba(2,6,18,0.75)",
+  cardTitle: "#F2F4F7",
 };
 
 export const HIGHLIGHTS = [
@@ -61,19 +61,21 @@ export const highlightFill = (id, mode) => {
   return mode === "dark" ? `${h.color}55` : `${h.color}AA`;
 };
 
-export const space = { xs: 4, sm: 10, md: 14, lg: 20, xl: 24, xxl: 32 };
-export const radius = { sm: 10, md: 20, lg: 32, pill: 999 };
+// 4 / 8 point spacing. Screens use lg (16) as their side margin.
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+// Buttons use 12, cards md (16), photo cards and sheets lg (20).
+export const radius = { sm: 8, md: 16, lg: 20, pill: 999 };
 
 export const fonts = {
-  ui: "PlusJakartaSans_400Regular",
-  uiMedium: "PlusJakartaSans_500Medium",
-  uiSemibold: "PlusJakartaSans_600SemiBold",
-  uiBold: "PlusJakartaSans_700Bold",
-  display: "Fraunces_500Medium",
-  heading: "Fraunces_600SemiBold",
-  scripture: "Fraunces_400Regular",
-  scriptureItalic: "Fraunces_400Regular_Italic",
-  scriptureBold: "Fraunces_600SemiBold",
+  ui: "Inter_400Regular",
+  uiMedium: "Inter_500Medium",
+  uiSemibold: "Inter_600SemiBold",
+  uiBold: "Inter_700Bold",
+  display: "Inter_700Bold",
+  heading: "Inter_600SemiBold",
+  scripture: "Newsreader_400Regular",
+  scriptureItalic: "Newsreader_400Regular_Italic",
+  scriptureBold: "Newsreader_600SemiBold",
   fallbackSerif: "serif",
 };
 

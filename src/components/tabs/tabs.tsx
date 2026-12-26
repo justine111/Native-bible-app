@@ -64,7 +64,7 @@ const REVEAL_MARGIN = EDGE_FADE + 8;
 // The color behind each variant's tabs, which the edge fades blend into.
 const fadeColors: Record<TabsVariant, string> = {
   pill: "bg-surface",
-  segment: "bg-background",
+  segment: "bg-surface-alt",
   underline: "bg-background",
 };
 
@@ -92,7 +92,7 @@ function fadeStyle(color: string, toward: "left" | "right") {
 
 const surfaces: Record<TabsVariant, string> = {
   pill: "rounded-full bg-surface",
-  segment: "rounded-full bg-background",
+  segment: "rounded-xl bg-surface-alt",
   underline: "",
 };
 const lists: Record<TabsVariant, string> = {
@@ -110,12 +110,12 @@ const listGaps: Record<TabsVariant, number> = {
 };
 const triggers: Record<TabsVariant, string> = {
   pill: "px-3.5 py-1.5 rounded-full",
-  segment: "min-h-[34px] px-3.5 py-1.5 rounded-full",
+  segment: "min-h-[36px] px-3.5 py-1.5 rounded-lg",
   underline: "min-h-11 px-3 pt-1 pb-2.5",
 };
 const indicatorRadius: Record<TabsVariant, number> = {
   pill: 9999,
-  segment: 9999,
+  segment: 8,
   underline: 0,
 };
 
@@ -405,7 +405,7 @@ export function TabsList({
             <Animated.View
               className={
                 indicatorClassName ??
-                "bg-primary"
+                (variant === "segment" ? "bg-surface shadow-sm" : "bg-primary")
               }
               style={[
                 variant === "underline" ? styles.underline : styles.indicator,
@@ -545,10 +545,10 @@ export function TabsTrigger({
   const selected = current === value;
   const underline = variant === "underline";
   const labelClass = underline && selected ? "text-foreground" : "text-muted";
-  const inactiveClass =
-    variant === "segment" && !selected ? "bg-surface" : "";
+  const inactiveClass = "";
   const { color: labelColor } = useResolveClassNames(labelClass);
-  const { color: onPrimary } = useResolveClassNames("text-on-primary");
+  const onIndicatorClass = variant === "segment" ? "text-foreground" : "text-on-primary";
+  const { color: onPrimary } = useResolveClassNames(onIndicatorClass);
 
   // One progress value opens the icon on both label layers at once, so the
   // on-indicator copy never drifts from the one beneath it.
@@ -676,7 +676,7 @@ export function TabsTrigger({
             style={[styles.clipInner, innerStyle]}
           >
             <TabContent
-              className="text-on-primary"
+              className={onIndicatorClass}
               icon={icon}
               color={
                 onPrimary == null ? undefined : String(onPrimary)
