@@ -18,7 +18,7 @@ import PhotoHero from "../components/PhotoHero";
 import StoryCover from "../components/StoryCover";
 import { formatRef, getBook } from "../data/books";
 import { getCategory } from "../data/bookCategories";
-import { DAILY_BACKGROUNDS, getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
+import { getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
 import { getStory, getStoryVideoThumbnail } from "../data/stories";
 import { getVerseText } from "../db/queries";
 import { useDailyPhoto } from "../hooks/useDailyPhoto";
@@ -41,7 +41,7 @@ const DAILY_VERSES = [
 const STORY_IDS = ["goliath", "jonah", "prodigal"];
 
 // Story-style shortcuts built from today's verse. Each one opens a different way to spend a minute with it.
-function StoryRing({ image, label, onPress, disabled }) {
+function StoryRing({ icon, label, onPress, disabled }) {
   const t = useTheme();
   return (
     <Pressable
@@ -50,7 +50,9 @@ function StoryRing({ image, label, onPress, disabled }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => ({
-        flex: 1,
+        width: "20%",
+        flexShrink: 0,
+        minWidth: 0,
         maxWidth: 76,
         alignItems: "center",
         gap: 6,
@@ -59,15 +61,15 @@ function StoryRing({ image, label, onPress, disabled }) {
     >
       <View
         style={{
-          width: 68,
-          height: 68,
-          borderRadius: 34,
-          borderWidth: 2.5,
-          borderColor: t.accent,
-          padding: 2.5,
+          width: 64,
+          height: 64,
+          borderRadius: 32,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: t.accent,
         }}
       >
-        <Image source={image} resizeMode="cover" style={{ flex: 1, borderRadius: 31 }} />
+        <Ionicons name={icon} size={28} color={t.onAccent} />
       </View>
       <BText variant="caption" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
         {label}
@@ -237,8 +239,6 @@ export default function TodayScreen({ navigation }) {
   const planProgress = plan ? plan.completedCount / plan.totalCount : 0;
   const reduced = useReducedMotionPreference();
   const allowOnline = useSettings((state) => state.allowOnlineContent);
-  const day = getLocalDayNumber();
-  const ringImage = (offset) => DAILY_BACKGROUNDS[(day + offset) % DAILY_BACKGROUNDS.length];
   const firstReading = plan && plan.readings.length ? plan.readings[0] : null;
   const planCategory = getCategory(firstReading ? firstReading.book : 43, t.mode);
 
@@ -296,10 +296,14 @@ export default function TodayScreen({ navigation }) {
         <Section
           index={0}
           reduced={reduced}
-          style={{ width: "100%", flexDirection: "row", gap: space.xs }}
+          style={{
+            width: "100%",
+            flexDirection: "row",
+            justifyContent: "space-between",
+          }}
         >
           <StoryRing
-            image={ringImage(0)}
+            icon="book-outline"
             label="Verse"
             disabled={!verseText}
             onPress={() =>
@@ -313,7 +317,7 @@ export default function TodayScreen({ navigation }) {
             }
           />
           <StoryRing
-            image={ringImage(5)}
+            icon="heart-outline"
             label="Prayer"
             onPress={() =>
               navigation.navigate("PrayerEditor", {
@@ -325,7 +329,7 @@ export default function TodayScreen({ navigation }) {
             }
           />
           <StoryRing
-            image={ringImage(10)}
+            icon="create-outline"
             label="Reflect"
             onPress={() =>
               navigation.navigate("NoteEditor", {
@@ -337,7 +341,19 @@ export default function TodayScreen({ navigation }) {
             }
           />
           <StoryRing
-            image={ringImage(15)}
+            icon="document-text-outline"
+            label="Note"
+            onPress={() =>
+              navigation.navigate("NoteEditor", {
+                book: verseRef.book,
+                chapter: verseRef.chapter,
+                verse: verseRef.verse,
+                title: `Note on ${verseReference}`,
+              })
+            }
+          />
+          <StoryRing
+            icon="headset-outline"
             label="Listen"
             onPress={() => openReading(verseRef.book, verseRef.chapter, verseRef.verse, true)}
           />
