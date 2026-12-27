@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ensureVersion } from '../db/seed';
+import { isOnlineVersion } from '../services/onlineBible';
 
 // Loads a bundled version into SQLite the first time it is used.
 export function useVersionLoader(versionId) {
@@ -7,7 +8,7 @@ export function useVersionLoader(versionId) {
 
   useEffect(() => {
     let cancelled = false;
-    if (versionId.startsWith('yv:')) {
+    if (isOnlineVersion(versionId)) {
       setState({ ready: true, progress: 1, error: null });
       return () => {
         cancelled = true;

@@ -1,4 +1,5 @@
 import { getDb } from './db';
+import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 
 export async function getChapterVerses(tr, book, chapter) {
   const db = await getDb();
@@ -15,6 +16,10 @@ export async function getTranslationAttribution(tr) {
 }
 
 export async function getVerseText(tr, book, chapter, verse) {
+  if (isOnlineVersion(tr)) {
+    const chapterData = await getOnlineChapter(tr, book, chapter);
+    return chapterData.verses.find((item) => item.verse === verse)?.text || '';
+  }
   const db = await getDb();
   const row = await db.getFirstAsync(
     'SELECT text FROM verses WHERE tr = ? AND book = ? AND chapter = ? AND verse = ?',

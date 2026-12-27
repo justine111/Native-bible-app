@@ -11,6 +11,7 @@ import {
   formatReminderTime,
   scheduleDailyPrayerReminder,
 } from "../services/prayerReminders";
+import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer, useVigilStore } from "../store/vigil";
 import { parseReference } from "../utils/reference";
@@ -49,7 +50,7 @@ export default function PrayerEditorScreen({ navigation, route }) {
   const params = route.params || {};
   const id = params.id || null;
   const version = useSettings((s) => s.version);
-  const textVersion = version.startsWith("yv:") ? "kjv" : version;
+  const textVersion = version;
   const stored = useVigilStore((s) => (id ? s.prayers.find((p) => p.id === id) : null));
   const savePrayer = useVigilStore((s) => s.savePrayer);
   const markPrayed = useVigilStore((s) => s.markPrayed);
@@ -96,8 +97,11 @@ export default function PrayerEditorScreen({ navigation, route }) {
       return undefined;
     }
     let alive = true;
-    ensureVersion(textVersion)
-      .then(() => getVerseText(textVersion, verse.book, verse.chapter, verse.verse))
+    (isOnlineVersion(textVersion)
+      ? getVerseText(textVersion, verse.book, verse.chapter, verse.verse)
+      : ensureVersion(textVersion).then(() =>
+          getVerseText(textVersion, verse.book, verse.chapter, verse.verse)
+        ))
       .then((value) => alive && setVerseText(value))
       .catch(() => {});
     return () => {

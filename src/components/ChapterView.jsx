@@ -13,15 +13,15 @@ import { Button } from './vui';
 import { getBook, stepChapter } from '../data/books';
 import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 
-const Verse = memo(function Verse({ item, fill, current, bookmarked, hasNote, memorized, scale, lineSpacing, scriptureFont, inkColor, accentColor, onPress }) {
+const Verse = memo(function Verse({ item, fill, current, selected, bookmarked, hasNote, memorized, scale, lineSpacing, scriptureFont, inkColor, accentColor, onPress }) {
   const t = useTheme();
   const fontFamily = scriptureFont === 'serif' ? fonts.fallbackSerif : scriptureFont === 'sans' ? fonts.ui : fonts.scripture;
   const boldFontFamily = scriptureFont === 'serif' ? 'serif' : scriptureFont === 'sans' ? fonts.uiSemibold : fonts.scriptureBold;
   const size = 20 * scale;
-  const background = fill !== 'transparent' ? fill : current ? t.accentSoft : 'transparent';
+  const background = fill !== 'transparent' ? fill : current || selected ? t.accentSoft : 'transparent';
   return (
     <Pressable
-      onPress={() => onPress(item)}
+      onPress={(event) => onPress(item, event.nativeEvent.pageY)}
       accessibilityRole="button"
       accessibilityLabel={`Verse ${item.verse}. ${item.text}`}
       style={{
@@ -134,6 +134,7 @@ export default function ChapterView({
   readingTheme,
   currentIndex,
   focusVerse,
+  selectedVerse,
   onVersePress,
   onGoChapter,
   onScroll,
@@ -186,13 +187,13 @@ export default function ChapterView({
             {item.map((verse, verseIndex) => {
               const isCurrent = currentIndex === verseIndex;
               const fill = highlightFill(highlights[verse.verse], t.mode);
-              const backgroundColor = fill !== 'transparent' ? fill : isCurrent ? t.accentSoft : 'transparent';
+              const backgroundColor = fill !== 'transparent' ? fill : isCurrent || selectedVerse === verse.verse ? t.accentSoft : 'transparent';
               return (
                 <Text
                   key={verse.verse}
                   accessibilityRole="button"
                   accessibilityLabel={`Verse ${verse.verse}. ${verse.text}`}
-                  onPress={() => onVersePress(verse)}
+                  onPress={(event) => onVersePress(verse, event.nativeEvent.pageY)}
                   style={{ backgroundColor, color: readingColors.ink }}
                 >
                   <Text style={{ color: readingColors.accent, fontFamily: scriptureFontBold, fontSize: size * 0.62 }}>
@@ -217,6 +218,7 @@ export default function ChapterView({
           item={item}
           fill={highlightFill(highlights[item.verse], t.mode)}
           current={currentIndex === index}
+          selected={selectedVerse === item.verse}
           bookmarked={bookmarks.has(item.verse)}
           memorized={memorizedVerses.has(item.verse)}
           hasNote={noteVerses.has(item.verse)}
@@ -229,7 +231,7 @@ export default function ChapterView({
         />
       );
     },
-    [paragraphMode, highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, lineSpacing, scriptureFont, onVersePress, t.mode, readingColors.ink, scriptureFontFamily, scriptureFontBold, t.accent, t.accentSoft]
+    [paragraphMode, highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, fontScale, lineSpacing, scriptureFont, onVersePress, t.mode, readingColors.ink, scriptureFontFamily, scriptureFontBold, t.accent, t.accentSoft]
   );
 
   return (
@@ -243,7 +245,7 @@ export default function ChapterView({
         data={listData}
         keyExtractor={(item, index) => paragraphMode ? 'paragraph' : String(item.verse)}
         renderItem={renderItem}
-        extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
+        extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
         ListHeaderComponent={
           <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} backgroundColor={readingColors.background} inkColor={readingColors.ink} accentColor={readingColors.accent} />
         }

@@ -77,7 +77,7 @@ export default function CompareScreen({ navigation, route }) {
   const t = useTheme();
   const selectedVersion = useSettings((state) => state.version);
   const { versions } = useVersions();
-  const localVersions = versions.filter((version) => version.source !== 'youversion');
+  const localVersions = versions.filter((version) => version.source !== 'online');
   const book = route.params?.book || 43;
   const chapter = route.params?.chapter || 1;
   const requestedPrimary = route.params?.primaryVersion || selectedVersion;

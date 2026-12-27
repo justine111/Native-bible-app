@@ -17,6 +17,10 @@ function getAppKey() {
   return key;
 }
 
+export function isYouVersionConfigured() {
+  return Boolean(process.env.EXPO_PUBLIC_YOUVERSION_APP_KEY);
+}
+
 function cacheExpiry(response) {
   const directives = (response.headers.get('Cache-Control') || '').toLowerCase();
   if (/\bno-store\b|\bno-cache\b/.test(directives)) return null;
@@ -99,7 +103,7 @@ async function loadYouVersionBibles() {
       name: bible.title || bible.localized_title,
       note: `Online · ${bible.language_tag}`,
       language: bible.language_tag,
-      source: 'youversion',
+      source: 'online',
       loaded: true,
     });
   }

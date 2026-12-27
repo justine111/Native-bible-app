@@ -18,6 +18,7 @@ import {
 import { formatRef } from "../data/books";
 import { deleteNote, getNote, getVerseText, saveNote } from "../db/queries";
 import { ensureVersion } from "../db/seed";
+import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { parseNoteBody, parseTags, serializeNoteBody, tagsToString } from "../utils/noteText";
 import { parseReference } from "../utils/reference";
@@ -31,7 +32,7 @@ export default function NoteEditorScreen({ navigation, route }) {
   const params = route.params || {};
   const id = params.id || null;
   const version = useSettings((s) => s.version);
-  const textVersion = version.startsWith("yv:") ? "kjv" : version;
+  const textVersion = version;
 
   const [title, setTitle] = useState(params.title || "");
   const [text, setText] = useState("");
@@ -82,8 +83,11 @@ export default function NoteEditorScreen({ navigation, route }) {
       return undefined;
     }
     let alive = true;
-    ensureVersion(textVersion)
-      .then(() => getVerseText(textVersion, ref.book, ref.chapter, ref.verse))
+    (isOnlineVersion(textVersion)
+      ? getVerseText(textVersion, ref.book, ref.chapter, ref.verse)
+      : ensureVersion(textVersion).then(() =>
+          getVerseText(textVersion, ref.book, ref.chapter, ref.verse)
+        ))
       .then((value) => alive && setRefText(value))
       .catch(() => {});
     return () => {

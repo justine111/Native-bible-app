@@ -27,7 +27,7 @@ import { useNarration } from '../hooks/useNarration';
 import { useSleepTimer } from '../hooks/useSleepTimer';
 import { useVersionLoader } from '../hooks/useVersionLoader';
 import { useVersions } from '../hooks/useVersions';
-import { getYouVersionChapter } from '../services/youversion';
+import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 import { useMiniPlayer } from '../store/miniPlayer';
 
@@ -65,8 +65,8 @@ export default function StoryScreen({ navigation, route }) {
     let alive = true;
     setPassageLoading(true);
     setPassageError(null);
-    const loadPassage = version.startsWith('yv:')
-      ? getYouVersionChapter(version.slice(3), story.book, story.chapter)
+    const loadPassage = isOnlineVersion(version)
+      ? getOnlineChapter(version, story.book, story.chapter)
       : Promise.all([
         getChapterVerses(version, story.book, story.chapter),
         getTranslationAttribution(version),

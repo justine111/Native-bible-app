@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import Ionicons from "../beui/Icon";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import {
   BottomTabBar,
   createBottomTabNavigator,
@@ -26,6 +26,7 @@ import {
   space,
   useTheme,
 } from "../beui";
+import { getDailyBackground } from "../data/dailyBackgrounds";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { SPRING_PRESS } from "../styles/motion";
 import BookPickerScreen from "../screens/BookPickerScreen";
@@ -96,7 +97,7 @@ function MiniPlayer({ onOpenBible }) {
       style={{
         marginHorizontal: space.md,
         marginBottom: space.xs,
-        borderRadius: radius.md,
+        borderRadius: 18,
         backgroundColor: t.surface,
         borderWidth: 1,
         borderColor: t.line,
@@ -108,65 +109,46 @@ function MiniPlayer({ onOpenBible }) {
         elevation: 6,
       }}
     >
-      <ProgressBar value={progress} style={{ borderRadius: 0, height: 3 }} />
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          paddingHorizontal: space.md,
-          paddingVertical: 6,
+          padding: space.sm,
           gap: space.xs,
         }}
       >
         <Pressable
           onPress={onOpenBible}
+          accessibilityRole="button"
+          accessibilityLabel={`Open player: ${player.title}`}
           style={{
             flex: 1,
             minWidth: 0,
             flexDirection: "row",
             alignItems: "center",
-            gap: space.sm,
+            gap: space.md,
           }}
         >
-          <Animated.View
-            style={[
-              {
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor:
-                  player.status === "playing" ? t.accent : t.inkSoft,
-              },
-              dotStyle,
-            ]}
+          <Image
+            source={getDailyBackground()}
+            resizeMode="cover"
+            style={{ width: 44, height: 44, borderRadius: 12 }}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <BText variant="label" numberOfLines={1} style={{ fontSize: 13 }}>
+            <BText variant="label" numberOfLines={1}>
               {player.title}
             </BText>
-            <BText
-              variant="caption"
-              soft
-              numberOfLines={1}
-              style={{ fontSize: 12 }}
-            >
+            <BText variant="caption" soft numberOfLines={1} style={{ fontSize: 12 }}>
               {player.status === "paused" ? "Paused" : "Listening"}
               {player.index != null && player.index >= 0
-                ? ` · v.${player.index + 1}/${player.total}`
+                ? ` \u00B7 ${player.index + 1}/${player.total}`
                 : ""}
               {player.remainingSeconds
-                ? ` · ${Math.ceil(player.remainingSeconds / 60)}m`
+                ? ` \u00B7 ${Math.ceil(player.remainingSeconds / 60)}m`
                 : ""}
             </BText>
           </View>
         </Pressable>
-        <IconButton
-          icon="timer-outline"
-          label="Sleep timer"
-          onPress={player.onSetTimer}
-          size={18}
-          style={{ width: 34, height: 34 }}
-        />
         <IconButton
           icon="play-skip-back"
           label="Previous verse"
@@ -174,18 +156,38 @@ function MiniPlayer({ onOpenBible }) {
           size={18}
           style={{ width: 34, height: 34 }}
         />
-        <IconButton
-          icon={player.status === "playing" ? "pause-circle" : "play-circle"}
-          label={player.status === "playing" ? "Pause" : "Play"}
+        <Pressable
           onPress={player.onToggle}
-          size={34}
-          color={t.accent}
-          style={{ width: 40, height: 40 }}
-        />
+          accessibilityRole="button"
+          accessibilityLabel={player.status === "playing" ? "Pause" : "Play"}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: t.accent,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Ionicons
+            name={player.status === "playing" ? "pause" : "play"}
+            size={20}
+            color={t.onAccent}
+          />
+        </Pressable>
         <IconButton
           icon="play-skip-forward"
           label="Next verse"
           onPress={player.onNext}
+          size={18}
+          style={{ width: 34, height: 34 }}
+        />
+        <IconButton
+          icon="timer-outline"
+          label="Sleep timer"
+          onPress={player.onSetTimer}
+          active={!!player.remainingSeconds}
           size={18}
           style={{ width: 34, height: 34 }}
         />
@@ -197,6 +199,7 @@ function MiniPlayer({ onOpenBible }) {
           style={{ width: 34, height: 34 }}
         />
       </View>
+      <ProgressBar value={progress} style={{ borderRadius: 0, height: 3 }} />
     </Animated.View>
   );
 }

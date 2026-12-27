@@ -7,7 +7,7 @@ import {
   getChapterVerses,
   getTranslationAttribution,
 } from '../db/queries';
-import { getYouVersionChapter } from '../services/youversion';
+import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 
 // Loads a chapter plus the user's highlights, bookmarks and notes for it.
 export function useChapter(version, book, chapter, enabled = true) {
@@ -22,28 +22,28 @@ export function useChapter(version, book, chapter, enabled = true) {
     attribution: null,
     error: null,
   });
-  const remoteId = version.startsWith('yv:') ? version.slice(3) : null;
+  const online = isOnlineVersion(version);
 
   const load = useCallback(async () => {
     const [chapterData, highlights, bookmarks, memorizedVerses, noteVerses, localAttribution] = await Promise.all([
-      remoteId ? getYouVersionChapter(remoteId, book, chapter) : getChapterVerses(version, book, chapter),
+      online ? getOnlineChapter(version, book, chapter) : getChapterVerses(version, book, chapter),
       getChapterHighlights(book, chapter),
       getChapterBookmarks(book, chapter),
       getMemorizedVerses(book, chapter),
       getChapterNoteVerses(book, chapter),
-      remoteId ? Promise.resolve('') : getTranslationAttribution(version),
+      online ? Promise.resolve('') : getTranslationAttribution(version),
     ]);
     return {
       key,
-      verses: remoteId ? chapterData.verses : chapterData,
+      verses: online ? chapterData.verses : chapterData,
       highlights,
       bookmarks,
       memorizedVerses,
       noteVerses,
-      attribution: remoteId ? chapterData.attribution : localAttribution || null,
+      attribution: online ? chapterData.attribution : localAttribution || null,
       error: null,
     };
-  }, [version, book, chapter, key, remoteId]);
+  }, [version, book, chapter, key, online]);
 
   useEffect(() => {
     if (!enabled) return undefined;

@@ -25,6 +25,7 @@ import { useDailyPhoto } from "../hooks/useDailyPhoto";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { getCatchUpReading } from "../services/readingPlan";
+import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
 
@@ -69,7 +70,7 @@ function StoryRing({ icon, label, onPress, disabled }) {
           backgroundColor: t.storyRing,
         }}
       >
-        <Ionicons name={icon} size={28} color={t.onAccent} />
+        <Ionicons name={icon} size={28} color={t.storyRingText} />
       </View>
       <BText variant="caption" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
         {label}
@@ -149,7 +150,7 @@ export default function TodayScreen({ navigation }) {
   // Local day number: the verse and the photo both change at local midnight.
   const dayIndex = getLocalDayNumber() % DAILY_VERSES.length;
   const verseRef = DAILY_VERSES[dayIndex];
-  const verseVersion = version.startsWith("yv:") ? "kjv" : version;
+  const verseVersion = version;
   const dailyPhoto = useDailyPhoto();
   const verseLoader = useVersionLoader(verseVersion);
   const [verseText, setVerseText] = useState("");

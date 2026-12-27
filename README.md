@@ -44,13 +44,15 @@ metadata; the app records that provenance is unknown and reminds you to verify p
 on the user's device and are not bundled with the app. No Waray or Ilocano text is bundled.
 
 Online content is off by default. Enable Settings > Privacy > Allow online content to use
-YouVersion and external story media. YouVersion versions are available when the app's key has
-access. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_YOUVERSION_APP_KEY` to your App
-Key. YouVersion requires this key in the client bundle. The app lists available English and
-Tagalog versions; only versions returned for the key can be selected. Chapters load when read
-and responses are reused only according to their `Cache-Control` headers. The app does not
-download YouVersion Bibles in bulk or store their text permanently. Copyright notices come from
-version metadata.
+online Bible providers and external story media. Copy `.env.example` to `.env.local` and add
+the keys for the providers you want to use:
+
+- `EXPO_PUBLIC_API_BIBLE_APP_KEY` provides NIV, NLT and NKJV through API.Bible.
+- `EXPO_PUBLIC_CROSSWAY_APP_KEY` provides ESV through Crossway.
+- `EXPO_PUBLIC_YOUVERSION_APP_KEY` is optional and is disabled in the example configuration.
+
+Online chapters load when read and are not stored permanently. Copyright notices come from
+the provider metadata or the provider's required attribution text.
 
 ## Story videos
 

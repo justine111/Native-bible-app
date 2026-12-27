@@ -66,7 +66,7 @@ import {
   Triangle,
   Users,
   X,
-  HandsFolded
+  HandsFolded,
 } from "lucide-react-native";
 import { useTheme } from "./theme";
 
@@ -166,6 +166,7 @@ const MAP = {
   "triangle-outline": [Triangle, {}],
   "water-outline": [Droplets, {}],
   "prayer-outline": [HandsFolded, {}],
+
 };
 
 export default function Icon({ name, size = 24, color, strokeWidth, style, ...rest }) {

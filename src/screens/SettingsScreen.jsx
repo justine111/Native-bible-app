@@ -34,6 +34,7 @@ import {
   removeTranslation,
 } from "../db/seed";
 import { useVersions } from "../hooks/useVersions";
+import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 
 const RATES = [
@@ -90,16 +91,12 @@ export default function SettingsScreen() {
   }, []);
 
   const currentVoice = voices.find((v) => v.identifier === s.voiceId);
-  const onlineVersions = versions.filter((v) => v.source === "youversion");
   const versionsByLanguage = versions.reduce((groups, version) => {
     const language = languageName(version.language);
     if (!groups[language]) groups[language] = [];
     groups[language].push(version);
     return groups;
   }, {});
-  const esvAvailable = onlineVersions.some((v) =>
-    /(?:^|\W)ESV(?:\W|$)/i.test(`${v.abbr} ${v.name}`),
-  );
 
   const previewVoice = useCallback(
     (identifier) => {
@@ -134,7 +131,7 @@ export default function SettingsScreen() {
   };
 
   const setOnlineAccess = (enabled) => {
-    if (!enabled && s.version.startsWith("yv:")) s.setVersion("kjv");
+    if (!enabled && isOnlineVersion(s.version)) s.setVersion("kjv");
     s.setAllowOnlineContent(enabled);
   };
 
@@ -297,7 +294,7 @@ export default function SettingsScreen() {
             title="Allow online content"
             subtitle={
               s.allowOnlineContent
-                ? "YouVersion and external story media can connect when used."
+                ? "Online Bible providers and external story media can connect when used."
                 : "Offline-first. No online Bible catalogue or story media is loaded."
             }
             right={
@@ -325,7 +322,7 @@ export default function SettingsScreen() {
                   key={v.id}
                   title={`${v.abbr}  ${v.name}`}
                   subtitle={[
-                    v.source === "youversion" ? "Online" : v.source === "imported" ? "Imported offline" : "Bundled offline",
+                    v.source === "online" ? "Online" : v.source === "imported" ? "Imported offline" : "Bundled offline",
                     v.source === "bundled" ? v.note : null,
                     v.attribution,
                   ].filter(Boolean).join(" · ")}
@@ -352,18 +349,8 @@ export default function SettingsScreen() {
               soft
               style={{ paddingHorizontal: space.lg }}
             >
-              Could not load YouVersion versions:{" "}
+              Could not load online versions:{" "}
               {String(onlineError.message || onlineError)}
-            </BText>
-          ) : null}
-          {!onlineError && onlineVersions.length > 0 && !esvAvailable ? (
-            <BText
-              variant="caption"
-              soft
-              style={{ paddingHorizontal: space.lg }}
-            >
-              ESV is not listed for this App Key. Contact YouVersion if you
-              expect it to be available.
             </BText>
           ) : null}
           <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
@@ -376,7 +363,7 @@ export default function SettingsScreen() {
             />
             {importing !== null ? <ProgressBar value={importing} /> : null}
             <BText variant="caption" soft>
-              YouVersion versions load online. You can import standard Bible
+              Online Bible versions load over the internet. You can import standard Bible
               JSON files or the TagAngBiblia and CebPinadayag files; imported
               text is stored on this device. See the README for details.
             </BText>
@@ -507,7 +494,7 @@ export default function SettingsScreen() {
               <CardDescription>
                 KJV, BSB and ASV are bundled for offline reading. Import an
                 authorized Bible JSON file to add another offline version;
-                YouVersion chapters load online and are not stored permanently.
+                Online chapters load over the internet and are not stored permanently.
                 Narration uses the selected device voice and language.
               </CardDescription>
             </CardContent>

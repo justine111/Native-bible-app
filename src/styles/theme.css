@@ -1,35 +1,35 @@
 @layer theme {
   :root {
     @variant light {
-      --color-background: #f4f6fc;
+      --color-background: #f7f8fa;
       --color-surface: #ffffff;
-      --color-surface-alt: #e9eefb;
-      --color-foreground: #0e1b42;
-      --color-muted: #5e6e94;
-      --color-border: #d8e0f2;
-      --color-border-strong: #aab9dc;
-      --color-primary: #3268e8;
+      --color-surface-alt: #f1f3f6;
+      --color-foreground: #101828;
+      --color-muted: #667085;
+      --color-border: #e4e7ec;
+      --color-border-strong: #c7ccd6;
+      --color-primary: #2f5bea;
       --color-on-primary: #ffffff;
-      --color-destructive: #b33d4a;
-      --color-success: #5273c9;
-      --color-warning: #f0b83b;
+      --color-destructive: #d92d20;
+      --color-success: #1f9d6b;
+      --color-warning: #f5b93a;
     }
   }
 
   :root {
     @variant dark {
-      --color-background: #050d2b;
-      --color-surface: #0c1740;
-      --color-surface-alt: #15224d;
-      --color-foreground: #f5f7ff;
-      --color-muted: #afbce0;
-      --color-border: #293966;
-      --color-border-strong: #4a5f96;
-      --color-primary: #7fa2ff;
-      --color-on-primary: #07153a;
-      --color-destructive: #f3a6a0;
-      --color-success: #9eb7f4;
-      --color-warning: #ffc744;
+      --color-background: #0b0f1a;
+      --color-surface: #121826;
+      --color-surface-alt: #1a2133;
+      --color-foreground: #f2f4f7;
+      --color-muted: #98a2b3;
+      --color-border: #242c3f;
+      --color-border-strong: #3a4560;
+      --color-primary: #7c9bff;
+      --color-on-primary: #0b0f1a;
+      --color-destructive: #f97066;
+      --color-success: #5fd3a0;
+      --color-warning: #ffc857;
     }
   }
 

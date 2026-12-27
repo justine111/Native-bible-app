@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { VERSIONS } from '../data/versions';
 import { listTranslations } from '../db/seed';
-import { listYouVersionBibles } from '../services/youversion';
+import { listOnlineBibles } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 
-// Bundled versions, imported versions, and YouVersion versions available to this app key.
+// Bundled versions, imported versions, and online versions available to this app.
 export function useVersions() {
   const allowOnlineContent = useSettings((state) => state.allowOnlineContent);
   const [versions, setVersions] = useState(
@@ -17,7 +17,7 @@ export function useVersions() {
     const loadedIds = new Set(rows.map((r) => r.id));
     let online = [];
     try {
-      if (allowOnlineContent) online = await listYouVersionBibles();
+      if (allowOnlineContent) online = await listOnlineBibles();
       setOnlineError(null);
     } catch (error) {
       setOnlineError(error);

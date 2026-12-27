@@ -25,7 +25,14 @@ import {
 } from "../beui";
 import { NoteCard, PrayerCard } from "../components/SavedCards";
 import { formatRef } from "../data/books";
-import { listBookmarks, listHighlights, listNotes, toggleBookmark } from "../db/queries";
+import {
+  getVerseText,
+  listBookmarks,
+  listHighlights,
+  listNotes,
+  toggleBookmark,
+} from "../db/queries";
+import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
 import { estimateNoteHeight, parseNoteBody, parseTags } from "../utils/noteText";
@@ -79,9 +86,19 @@ export default function SavedScreen({ navigation, route }) {
 
   const load = useCallback(async () => {
     const [n, b, h] = await Promise.all([listNotes(), listBookmarks(version), listHighlights(version)]);
+    const hydrate = async (items) =>
+      Promise.all(
+        items.map(async (item) => ({
+          ...item,
+          text: item.text || (await getVerseText(version, item.book, item.chapter, item.verse)),
+        }))
+      );
+    const [bookmarks, highlights] = isOnlineVersion(version)
+      ? await Promise.all([hydrate(b), hydrate(h)])
+      : [b, h];
     setNotes(n);
-    setBookmarks(b);
-    setHighlights(h);
+    setBookmarks(bookmarks);
+    setHighlights(highlights);
   }, [version]);
 
   useFocusEffect(

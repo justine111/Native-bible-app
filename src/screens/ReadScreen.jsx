@@ -16,10 +16,11 @@ import {
   useTheme,
 } from "../beui";
 import ChapterView from "../components/ChapterView";
-import { VIconButton, VPill } from "../components/vui";
+import { IconButton, VPill } from "../components/vui";
 import NoteEditorSheet from "../components/NoteEditorSheet";
 import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
+import VersePopover from "../components/VersePopover";
 import { getBook, stepChapter } from "../data/books";
 import { getVerseCrossReferences, setHighlight, toggleBookmark, toggleMemorizedVerse } from "../db/queries";
 import { useChapter } from "../hooks/useChapter";
@@ -71,6 +72,7 @@ export default function ReadScreen({ navigation, route }) {
   const [versionSheet, setVersionSheet] = useState(false);
   const [sizeSheet, setSizeSheet] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  const [popover, setPopover] = useState(null);
   const autoPlayRef = useRef(false);
   const bookPlaylistRef = useRef(null);
   const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
@@ -180,8 +182,9 @@ export default function ReadScreen({ navigation, route }) {
     [setPosition],
   );
 
+  // Tapping a verse opens the small toolbar next to it; "More" opens the full sheet.
   const onVersePress = useCallback(
-    (item) => setTarget({ book, chapter, verse: item.verse, text: item.text }),
+    (item, pageY) => setPopover({ book, chapter, verse: item.verse, text: item.text, y: pageY || 240 }),
     [book, chapter],
   );
 
@@ -213,6 +216,7 @@ export default function ReadScreen({ navigation, route }) {
   useEffect(() => () => clearMiniPlayer(miniPlayerOwner), [clearMiniPlayer]);
 
   const handleChapterScroll = useCallback((event) => {
+    setPopover((current) => (current ? null : current));
     const collapsed = event.nativeEvent.contentOffset.y > 24;
     setHeaderCollapsed((previous) => {
       if (previous === collapsed) return previous;
@@ -224,47 +228,44 @@ export default function ReadScreen({ navigation, route }) {
   const header = (
     <View
       style={{
-        paddingHorizontal: space.lg,
-        paddingTop: space.sm,
-        paddingBottom: space.md,
-        gap: space.md,
+        minHeight: 56,
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: space.lg,
+        paddingRight: space.xs,
+        gap: space.xs,
         backgroundColor: t.surface,
         borderBottomWidth: 1,
         borderBottomColor: t.line,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Pressable
-          onPress={() => navigation.navigate("BookPicker")}
-          accessibilityRole="button"
-          accessibilityLabel="Choose book and chapter"
-          style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <BText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {getBook(book).name} {chapter}
-            </BText>
-            <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
-          </View>
-          <BText variant="caption" soft numberOfLines={1}>
-            {versionInfo?.name || "Bible version"}
-          </BText>
-        </Pressable>
-        <Chip label={versionAbbr} selected onPress={() => setVersionSheet(true)} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        {narration.status === "idle" ? (
-          <VPill icon="headset" label="Listen" onPress={narration.play} disabled={!data.verses.length} />
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <VIconButton icon="search-outline" label="Search Scripture" onPress={() => navigation.navigate("Search")} />
-        <VIconButton
-          icon="git-compare-outline"
-          label="Compare versions"
-          onPress={() => navigation.navigate("Compare", { book, chapter, primaryVersion: version })}
-        />
-        <VIconButton icon="text" label="Reader appearance" onPress={() => setSizeSheet(true)} />
-      </View>
+      <Pressable
+        onPress={() => navigation.navigate("BookPicker")}
+        accessibilityRole="button"
+        accessibilityLabel={`${getBook(book).name} ${chapter}. Choose book and chapter`}
+        style={{ flexShrink: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}
+      >
+        <BText variant="title" numberOfLines={1} style={{ fontSize: 20, flexShrink: 1 }}>
+          {getBook(book).name} {chapter}
+        </BText>
+        <Ionicons name="chevron-down" size={18} color={t.inkSoft} />
+      </Pressable>
+      <Chip label={versionAbbr} onPress={() => setVersionSheet(true)} />
+      <View style={{ flex: 1 }} />
+      <IconButton
+        icon="headset-outline"
+        label={narration.status === "idle" ? "Listen to this chapter" : "Listening"}
+        active={narration.status !== "idle"}
+        disabled={!data.verses.length}
+        onPress={() => (narration.status === "idle" ? narration.play() : undefined)}
+      />
+      <IconButton icon="search-outline" label="Search Scripture" onPress={() => navigation.navigate("Search")} />
+      <IconButton
+        icon="git-compare-outline"
+        label="Compare versions"
+        onPress={() => navigation.navigate("Compare", { book, chapter, primaryVersion: version })}
+      />
+      <IconButton icon="text" label="Reader appearance" onPress={() => setSizeSheet(true)} />
     </View>
   );
 
@@ -368,6 +369,7 @@ export default function ReadScreen({ navigation, route }) {
         readingTheme={readingTheme}
         currentIndex={narration.status === "idle" ? null : narration.index}
         focusVerse={focusVerse}
+        selectedVerse={popover ? popover.verse : null}
         onVersePress={onVersePress}
         onGoChapter={goChapter}
         onScroll={handleChapterScroll}
@@ -379,6 +381,32 @@ export default function ReadScreen({ navigation, route }) {
     <Screen>
       {header}
       {body}
+      <VersePopover
+        popover={popover}
+        versionAbbr={versionAbbr}
+        highlight={popover ? data.highlights[popover.verse] : null}
+        bookmarked={popover ? data.bookmarks.has(popover.verse) : false}
+        onClose={() => setPopover(null)}
+        onHighlight={async (color) => {
+          await setHighlight(popover.book, popover.chapter, popover.verse, color);
+          data.refresh();
+          setPopover(null);
+        }}
+        onBookmark={async () => {
+          await toggleBookmark(popover.book, popover.chapter, popover.verse);
+          data.refresh();
+          setPopover(null);
+        }}
+        onNote={() => {
+          navigation.navigate("NoteEditor", { book: popover.book, chapter: popover.chapter, verse: popover.verse });
+          setPopover(null);
+        }}
+        onMore={() => {
+          setTarget({ book: popover.book, chapter: popover.chapter, verse: popover.verse, text: popover.text });
+          setPopover(null);
+        }}
+      />
+
       <VerseActionSheet
         target={target}
         versionAbbr={versionAbbr}
@@ -495,7 +523,7 @@ export default function ReadScreen({ navigation, route }) {
                 key={v.id}
                 title={`${v.abbr}  ${v.name}`}
                 subtitle={
-                  v.source === "youversion"
+                  v.source === "online"
                     ? v.note
                     : v.loaded
                       ? v.note

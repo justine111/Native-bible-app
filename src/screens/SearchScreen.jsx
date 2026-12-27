@@ -20,6 +20,7 @@ import { IconButton } from '../components/vui';
 import { formatRef } from '../data/books';
 import { searchVerses } from '../db/queries';
 import { useVersionLoader } from '../hooks/useVersionLoader';
+import { isOnlineVersion } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 import { parseReference } from '../utils/reference';
 
@@ -51,7 +52,7 @@ export default function SearchScreen({ navigation, route }) {
   const [scope, setScope] = useState('all');
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
-  const onlineVersion = version.startsWith('yv:');
+  const onlineVersion = isOnlineVersion(version);
 
   const jump = parseReference(query);
   const trimmed = query.trim();
@@ -145,7 +146,7 @@ export default function SearchScreen({ navigation, route }) {
             <EmptyState
               icon="search"
               title="Text search is unavailable"
-              body="YouVersion chapters are loaded online. You can still enter a Bible reference above."
+              body="Online Bible chapters are loaded over the internet. You can still enter a Bible reference above."
             />
           ) : busy ? null : (
             <EmptyState icon="search" title="No verses found" body={`Nothing matches \u201C${trimmed}\u201D in this version.`} />

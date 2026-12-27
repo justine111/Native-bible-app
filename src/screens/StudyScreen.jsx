@@ -13,6 +13,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  radius,
   space,
   useTheme,
 } from '../beui';
@@ -20,6 +21,7 @@ import { Button } from '../components/vui';
 import { PlanSummary, TodayReadings } from '../components/PlanCards';
 import { BOOKS, formatRef } from '../data/books';
 import {
+  getVerseText,
   listDueMemorizedVerses,
   listMemorizedVerses,
   recordMemoryReview,
@@ -27,10 +29,23 @@ import {
   startReadingPlan,
 } from '../db/queries';
 import { getCatchUpReading } from '../services/readingPlan';
+import { isOnlineVersion } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 
 const PLAN_DURATIONS = [90, 180, 365];
 const TOPICS = ['faith', 'love', 'prayer', 'hope', 'peace', 'forgiveness', 'wisdom', 'courage', 'grace', 'joy'];
+const TOPIC_ICONS = {
+  faith: 'book-outline',
+  love: 'heart-outline',
+  prayer: 'hand-left-outline',
+  hope: 'sunny-outline',
+  peace: 'leaf-outline',
+  forgiveness: 'refresh-outline',
+  wisdom: 'bulb-outline',
+  courage: 'flame-outline',
+  grace: 'star-outline',
+  joy: 'happy-outline',
+};
 
 function verseHint(text, reveal) {
   const words = text.split(/(\s+)/);
@@ -47,7 +62,7 @@ function verseHint(text, reveal) {
 export default function StudyScreen({ navigation, route }) {
   const t = useTheme();
   const version = useSettings((state) => state.version);
-  const onlineVersion = version.startsWith('yv:');
+  const onlineVersion = isOnlineVersion(version);
   const [tab, setTab] = useState('memory');
   const [due, setDue] = useState([]);
   const [memorized, setMemorized] = useState([]);
@@ -63,14 +78,24 @@ export default function StudyScreen({ navigation, route }) {
         listMemorizedVerses(version),
         getCatchUpReading(),
       ]);
-      setDue(dueVerses);
-      setMemorized(allVerses);
+      const hydrate = async (items) =>
+        Promise.all(
+          items.map(async (item) => ({
+            ...item,
+            text: item.text || (await getVerseText(version, item.book, item.chapter, item.verse)),
+          }))
+        );
+      const [due, memorized] = onlineVersion
+        ? await Promise.all([hydrate(dueVerses), hydrate(allVerses)])
+        : [dueVerses, allVerses];
+      setDue(due);
+      setMemorized(memorized);
       setPlan(reading);
       setLoadError(null);
     } catch (error) {
       setLoadError(error);
     }
-  }, [version]);
+  }, [version, onlineVersion]);
 
   useFocusEffect(useCallback(() => {
     refresh();
@@ -117,7 +142,7 @@ export default function StudyScreen({ navigation, route }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.md }}>
+      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
         <BText variant="display">Study</BText>
         {loadError ? (
           <BText variant="caption" color={t.danger}>
@@ -234,19 +259,53 @@ export default function StudyScreen({ navigation, route }) {
                 ? 'Select a bundled or imported version to search topics offline.'
                 : 'Search topics against the selected offline Bible version.'}
             </BText>
-            {TOPICS.map((topic) => (
-              <Card
-                key={topic}
-                size="compact"
-                accessibilityRole={onlineVersion ? undefined : 'button'}
-                onPress={onlineVersion
-                  ? undefined
-                  : () => navigation.navigate('Tabs', { screen: 'Search', params: { query: topic } })}
-                style={onlineVersion ? { opacity: 0.55 } : undefined}
-              >
-                <CardHeader><CardTitle>{topic[0].toUpperCase() + topic.slice(1)}</CardTitle></CardHeader>
-              </Card>
-            ))}
+            <View
+              style={{
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: t.line,
+                backgroundColor: t.surface,
+                overflow: 'hidden',
+                opacity: onlineVersion ? 0.55 : 1,
+              }}
+            >
+              {TOPICS.map((topic, index) => (
+                <Pressable
+                  key={topic}
+                  disabled={onlineVersion}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search the Bible for ${topic}`}
+                  onPress={() => navigation.navigate('Search', { query: topic })}
+                  style={({ pressed }) => ({
+                    minHeight: 58,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.md,
+                    paddingHorizontal: space.lg,
+                    backgroundColor: pressed ? t.surfaceAlt : 'transparent',
+                    borderBottomWidth: index === TOPICS.length - 1 ? 0 : 1,
+                    borderBottomColor: t.line,
+                  })}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: t.accentSoft,
+                    }}
+                  >
+                    <Ionicons name={TOPIC_ICONS[topic]} size={19} color={t.accent} />
+                  </View>
+                  <BText variant="heading" style={{ flex: 1 }}>
+                    {topic[0].toUpperCase() + topic.slice(1)}
+                  </BText>
+                  <Ionicons name="chevron-forward" size={18} color={t.inkSoft} />
+                </Pressable>
+              ))}
+            </View>
             <Card variant="muted" size="compact">
               <CardContent>
                 <BText variant="label">Cross-reference library</BText>

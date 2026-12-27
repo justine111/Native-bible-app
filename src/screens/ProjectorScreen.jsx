@@ -11,7 +11,7 @@ import {
 import { Button, IconButton } from '../components/vui';
 import { formatRef } from '../data/books';
 import { getChapterVerses, getTranslationAttribution } from '../db/queries';
-import { getYouVersionChapter } from '../services/youversion';
+import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 
 export default function ProjectorScreen({ navigation, route }) {
@@ -27,12 +27,12 @@ export default function ProjectorScreen({ navigation, route }) {
   const [attribution, setAttribution] = useState(null);
   const [activeVerse, setActiveVerse] = useState(requestedVerse);
   const [error, setError] = useState(null);
-  const isRemote = version.startsWith('yv:');
+  const isRemote = isOnlineVersion(version);
 
   useEffect(() => {
     let active = true;
     const load = isRemote
-      ? getYouVersionChapter(version.slice(3), book, chapter)
+      ? getOnlineChapter(version, book, chapter)
       : Promise.all([
         getChapterVerses(version, book, chapter),
         getTranslationAttribution(version),
