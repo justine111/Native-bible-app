@@ -21,6 +21,7 @@ const light = {
   danger: "#D92D20",
   scrim: "rgba(16,24,40,0.55)",
   cardTitle: "#101828",
+  storyRing: "#123458",
 };
 
 const dark = {
@@ -42,6 +43,7 @@ const dark = {
   danger: "#F97066",
   scrim: "rgba(2,6,18,0.75)",
   cardTitle: "#F2F4F7",
+  storyRing: "#FFFFFF",
 };
 
 export const HIGHLIGHTS = [

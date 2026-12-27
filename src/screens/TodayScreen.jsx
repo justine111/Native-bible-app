@@ -66,7 +66,7 @@ function StoryRing({ icon, label, onPress, disabled }) {
           borderRadius: 32,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: t.accent,
+          backgroundColor: t.storyRing,
         }}
       >
         <Ionicons name={icon} size={28} color={t.onAccent} />
@@ -317,7 +317,7 @@ export default function TodayScreen({ navigation }) {
             }
           />
           <StoryRing
-            icon="heart-outline"
+            icon="prayer-outline"
             label="Prayer"
             onPress={() =>
               navigation.navigate("PrayerEditor", {
@@ -329,7 +329,7 @@ export default function TodayScreen({ navigation }) {
             }
           />
           <StoryRing
-            icon="create-outline"
+            icon="heart-outline"
             label="Reflect"
             onPress={() =>
               navigation.navigate("NoteEditor", {
