@@ -410,7 +410,7 @@ export default function TodayScreen({ navigation }) {
               backgroundColor: "rgba(10,16,32,0.45)",
             }}
           >
-            <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" />
+            {/* <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" /> */}
             <BText variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
               Verse of the day
             </BText>
