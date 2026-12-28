@@ -46,7 +46,8 @@ function Highlighted({ text, query }) {
 }
 
 export default function SearchScreen({ navigation, route }) {
-  const version = useSettings((s) => s.version);
+  const selectedVersion = useSettings((s) => s.version);
+  const version = route.params?.version || selectedVersion;
   const loader = useVersionLoader(version);
   const [query, setQuery] = useState(route.params?.query || '');
   const [scope, setScope] = useState('all');

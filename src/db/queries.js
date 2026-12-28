@@ -1,4 +1,5 @@
 import { getDb } from './db';
+import { ensureVersion } from './seed';
 import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 
 export async function getChapterVerses(tr, book, chapter) {
@@ -20,12 +21,23 @@ export async function getVerseText(tr, book, chapter, verse) {
     const chapterData = await getOnlineChapter(tr, book, chapter);
     return chapterData.verses.find((item) => item.verse === verse)?.text || '';
   }
+  await ensureVersion(tr);
   const db = await getDb();
   const row = await db.getFirstAsync(
     'SELECT text FROM verses WHERE tr = ? AND book = ? AND chapter = ? AND verse = ?',
     [tr, book, chapter, verse]
   );
   return row ? row.text : '';
+}
+
+export async function hydrateVerseText(tr, items) {
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.text) return item;
+      const text = await getVerseText(tr, item.book, item.chapter, item.verse);
+      return { ...item, text };
+    })
+  );
 }
 
 export async function searchVerses(tr, query, scope = 'all', limit = 150) {

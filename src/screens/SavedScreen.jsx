@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Pressable, TextInput, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import Ionicons from "../beui/Icon";
 import { useFocusEffect } from "@react-navigation/native";
 import {
@@ -24,34 +25,39 @@ import {
   useTheme,
 } from "../beui";
 import { NoteCard, PrayerCard } from "../components/SavedCards";
+import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { formatRef } from "../data/books";
 import {
-  getVerseText,
+  hydrateVerseText,
   listBookmarks,
   listHighlights,
   listNotes,
   toggleBookmark,
 } from "../db/queries";
-import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
 import { estimateNoteHeight, parseNoteBody, parseTags } from "../utils/noteText";
 
-// Two columns, each new note goes into the shorter one.
-function NotesGrid({ notes, onOpen }) {
+// Two columns, each new note goes into the shorter one. The first few cards fade in one after another.
+function NotesGrid({ notes, onOpen, reduced }) {
   const columns = [[], []];
   const heights = [0, 0];
-  notes.forEach((note) => {
+  notes.forEach((note, order) => {
     const c = heights[0] <= heights[1] ? 0 : 1;
-    columns[c].push(note);
+    columns[c].push({ note, order });
     heights[c] += estimateNoteHeight(note) + space.sm;
   });
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
       {columns.map((column, index) => (
         <View key={index} style={{ flex: 1, gap: space.sm }}>
-          {column.map((note) => (
-            <NoteCard key={note.id} note={note} onPress={() => onOpen(note)} />
+          {column.map(({ note, order }) => (
+            <Animated.View
+              key={note.id}
+              entering={reduced ? undefined : FadeInDown.duration(260).delay(Math.min(order, 8) * 40)}
+            >
+              <NoteCard note={note} onPress={() => onOpen(note)} />
+            </Animated.View>
           ))}
         </View>
       ))}
@@ -69,6 +75,7 @@ function SectionLabel({ children }) {
 
 export default function SavedScreen({ navigation, route }) {
   const t = useTheme();
+  const reduced = useReducedMotionPreference();
   const version = useSettings((s) => s.version);
   const prayers = useVigilStore((s) => s.prayers);
   const markPrayed = useVigilStore((s) => s.markPrayed);
@@ -79,26 +86,30 @@ export default function SavedScreen({ navigation, route }) {
   const [highlights, setHighlights] = useState([]);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState(null);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     if (route.params?.tab) setTab(route.params.tab);
   }, [route.params?.tab]);
 
   const load = useCallback(async () => {
-    const [n, b, h] = await Promise.all([listNotes(), listBookmarks(version), listHighlights(version)]);
-    const hydrate = async (items) =>
-      Promise.all(
-        items.map(async (item) => ({
-          ...item,
-          text: item.text || (await getVerseText(version, item.book, item.chapter, item.verse)),
-        }))
-      );
-    const [bookmarks, highlights] = isOnlineVersion(version)
-      ? await Promise.all([hydrate(b), hydrate(h)])
-      : [b, h];
-    setNotes(n);
-    setBookmarks(bookmarks);
-    setHighlights(highlights);
+    try {
+      const [n, b, h] = await Promise.all([
+        listNotes(),
+        listBookmarks(version),
+        listHighlights(version),
+      ]);
+      const [bookmarks, highlights] = await Promise.all([
+        hydrateVerseText(version, b),
+        hydrateVerseText(version, h),
+      ]);
+      setNotes(n);
+      setBookmarks(bookmarks);
+      setHighlights(highlights);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error);
+    }
   }, [version]);
 
   useFocusEffect(
@@ -192,11 +203,11 @@ export default function SavedScreen({ navigation, route }) {
         {pinned.length ? (
           <>
             <SectionLabel>Pinned</SectionLabel>
-            <NotesGrid notes={pinned} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} />
+            <NotesGrid notes={pinned} reduced={reduced} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} />
             {others.length ? <SectionLabel>Notes</SectionLabel> : null}
           </>
         ) : null}
-        {others.length ? <NotesGrid notes={others} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} /> : null}
+        {others.length ? <NotesGrid notes={others} reduced={reduced} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} /> : null}
       </View>
     );
   } else if (tab === "prayers") {
@@ -236,6 +247,11 @@ export default function SavedScreen({ navigation, route }) {
         ListHeaderComponent={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
             <BText variant="display">Saved</BText>
+            {loadError ? (
+              <BText variant="caption" color={t.danger}>
+                Could not load saved passages: {String(loadError.message || loadError)}
+              </BText>
+            ) : null}
             <Tabs value={tab} onValueChange={setTab} variant="segment">
               <TabsList className="w-full" stretch>
                 <TabsTrigger value="prayers">Prayers</TabsTrigger>
@@ -247,31 +263,32 @@ export default function SavedScreen({ navigation, route }) {
             {showSearch ? (
               <View
                 style={{
-                  minHeight: 48,
+                  minHeight: 46,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: space.sm,
-                  paddingHorizontal: space.md,
-                  borderWidth: 1,
-                  borderColor: t.line,
-                  borderRadius: 24,
-                  backgroundColor: t.surface,
+                  paddingLeft: space.md,
+                  paddingRight: space.xs,
+                  borderRadius: 12,
+                  backgroundColor: t.surfaceAlt,
                 }}
               >
                 <Ionicons name="search" size={18} color={t.inkSoft} />
-                <Field
+                <TextInput
                   accessibilityLabel={tab === "notes" ? "Search notes" : "Search prayers"}
                   placeholder={tab === "notes" ? "Search notes" : "Search prayers"}
+                  placeholderTextColor={t.inkSoft}
                   value={query}
                   onChangeText={setQuery}
                   autoCorrect={false}
-                  style={{ flex: 1, borderWidth: 0, backgroundColor: "transparent", minHeight: 44, paddingHorizontal: 0 }}
+                  returnKeyType="search"
+                  style={{ flex: 1, minHeight: 44, color: t.ink, fontFamily: fonts.ui, fontSize: 15 }}
                 />
                 {query ? <IconButton icon="close" label="Clear search" size={18} onPress={() => setQuery("")} /> : null}
               </View>
             ) : null}
             {tab === "notes" && allTags.length ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
                 {[null, ...allTags].map((tag) => {
                   const selected = activeTag === tag;
                   return (
@@ -285,12 +302,10 @@ export default function SavedScreen({ navigation, route }) {
                         paddingHorizontal: 14,
                         borderRadius: radius.pill,
                         justifyContent: "center",
-                        borderWidth: 1,
-                        borderColor: selected ? t.accent : t.line,
-                        backgroundColor: selected ? t.accentSoft : "transparent",
+                        backgroundColor: selected ? t.ink : t.surfaceAlt,
                       }}
                     >
-                      <BText variant="label" color={selected ? t.accent : t.ink}>
+                      <BText variant="label" color={selected ? t.surface : t.ink} style={{ fontSize: 13 }}>
                         {tag ? `#${tag}` : "All"}
                       </BText>
                     </Pressable>
@@ -310,23 +325,31 @@ export default function SavedScreen({ navigation, route }) {
         renderItem={renderItem}
       />
       {showFab ? (
-        <View pointerEvents="box-none" style={{ position: "absolute", right: space.lg, bottom: space.lg }}>
-          <Button
-            icon="add"
-            label={tab === "notes" ? "New note" : "New prayer"}
-            onPress={() => navigation.navigate(tab === "notes" ? "NoteEditor" : "PrayerEditor")}
-            style={{
-              height: 56,
-              borderRadius: 28,
-              paddingHorizontal: 22,
-              shadowColor: "#000",
-              shadowOpacity: 0.25,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 6,
-            }}
-          />
-        </View>
+        <Pressable
+          onPress={() => navigation.navigate(tab === "notes" ? "NoteEditor" : "PrayerEditor")}
+          accessibilityRole="button"
+          accessibilityLabel={tab === "notes" ? "New note" : "New prayer"}
+          style={({ pressed }) => ({
+            position: "absolute",
+            right: space.lg,
+            bottom: space.lg,
+            width: 56,
+            height: 56,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: t.accent,
+            opacity: pressed ? 0.88 : 1,
+            transform: [{ scale: pressed ? 0.96 : 1 }],
+            shadowColor: t.accent,
+            shadowOpacity: 0.35,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 6,
+          })}
+        >
+          <Ionicons name="add" size={26} color={t.onAccent} strokeWidth={2} />
+        </Pressable>
       ) : null}
     </Screen>
   );

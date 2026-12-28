@@ -25,7 +25,6 @@ import { useDailyPhoto } from "../hooks/useDailyPhoto";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { getCatchUpReading } from "../services/readingPlan";
-import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
 
@@ -380,7 +379,7 @@ export default function TodayScreen({ navigation }) {
             </BText>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <BText variant="label" color="#E7ECF6">
-                {verseReference} {"\u00B7"} {verseAbbr}
+                {verseReference}
               </BText>
               <View style={{ flexDirection: "row", gap: space.xs }}>
                 <IconButton

@@ -4,14 +4,12 @@ import Ionicons from "../beui/Icon";
 import { BText, Button, Field, IconButton, Screen, Sheet, fonts, radius, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
 import { getVerseText } from "../db/queries";
-import { ensureVersion } from "../db/seed";
 import {
   cancelPrayerReminder,
   ensureReminderPermission,
   formatReminderTime,
   scheduleDailyPrayerReminder,
 } from "../services/prayerReminders";
-import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer, useVigilStore } from "../store/vigil";
 import { parseReference } from "../utils/reference";
@@ -97,11 +95,7 @@ export default function PrayerEditorScreen({ navigation, route }) {
       return undefined;
     }
     let alive = true;
-    (isOnlineVersion(textVersion)
-      ? getVerseText(textVersion, verse.book, verse.chapter, verse.verse)
-      : ensureVersion(textVersion).then(() =>
-          getVerseText(textVersion, verse.book, verse.chapter, verse.verse)
-        ))
+    getVerseText(textVersion, verse.book, verse.chapter, verse.verse)
       .then((value) => alive && setVerseText(value))
       .catch(() => {});
     return () => {

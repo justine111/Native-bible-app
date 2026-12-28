@@ -20,8 +20,9 @@ import {
 import { Button } from '../components/vui';
 import { PlanSummary, TodayReadings } from '../components/PlanCards';
 import { BOOKS, formatRef } from '../data/books';
+import { DEFAULT_VERSION } from '../data/versions';
 import {
-  getVerseText,
+  hydrateVerseText,
   listDueMemorizedVerses,
   listMemorizedVerses,
   recordMemoryReview,
@@ -78,15 +79,11 @@ export default function StudyScreen({ navigation, route }) {
         listMemorizedVerses(version),
         getCatchUpReading(),
       ]);
-      const hydrate = async (items) =>
-        Promise.all(
-          items.map(async (item) => ({
-            ...item,
-            text: item.text || (await getVerseText(version, item.book, item.chapter, item.verse)),
-          }))
-        );
       const [due, memorized] = onlineVersion
-        ? await Promise.all([hydrate(dueVerses), hydrate(allVerses)])
+        ? await Promise.all([
+            hydrateVerseText(version, dueVerses),
+            hydrateVerseText(version, allVerses),
+          ])
         : [dueVerses, allVerses];
       setDue(due);
       setMemorized(memorized);
@@ -256,7 +253,7 @@ export default function StudyScreen({ navigation, route }) {
           <View style={{ gap: space.md }}>
             <BText variant="caption" soft>
               {onlineVersion
-                ? 'Select a bundled or imported version to search topics offline.'
+                ? `Your online version is selected. Topics search the bundled ${DEFAULT_VERSION.toUpperCase()} text.`
                 : 'Search topics against the selected offline Bible version.'}
             </BText>
             <View
@@ -266,16 +263,17 @@ export default function StudyScreen({ navigation, route }) {
                 borderColor: t.line,
                 backgroundColor: t.surface,
                 overflow: 'hidden',
-                opacity: onlineVersion ? 0.55 : 1,
               }}
             >
               {TOPICS.map((topic, index) => (
                 <Pressable
                   key={topic}
-                  disabled={onlineVersion}
                   accessibilityRole="button"
                   accessibilityLabel={`Search the Bible for ${topic}`}
-                  onPress={() => navigation.navigate('Search', { query: topic })}
+                  onPress={() => navigation.navigate('Search', {
+                    query: topic,
+                    version: onlineVersion ? DEFAULT_VERSION : version,
+                  })}
                   style={({ pressed }) => ({
                     minHeight: 58,
                     flexDirection: 'row',

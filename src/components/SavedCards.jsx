@@ -1,42 +1,29 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from "../beui/Icon";
-import { BText, IconButton, fonts, highlightFill, radius, space, useTheme } from '../beui';
+import Ionicons from '../beui/Icon';
+import { BText, HIGHLIGHTS, IconButton, fonts, radius, space, useTheme } from '../beui';
 import { formatRef } from '../data/books';
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer } from '../store/vigil';
 import { noteSnippet, parseNoteBody, parseTags, relativeDate } from '../utils/noteText';
 
-function VerseChip({ book, chapter, verse, color }) {
+function VerseLink({ book, chapter, verse }) {
+  const t = useTheme();
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        alignSelf: 'flex-start',
-        height: 26,
-        paddingHorizontal: 10,
-        borderRadius: radius.pill,
-        backgroundColor: 'rgba(255,255,255,0.18)',
-        borderWidth: 1,
-        borderColor: 'rgba(127,127,127,0.25)',
-      }}
-    >
-      <Ionicons name="book-outline" size={12} color={color} />
-      <BText variant="caption" color={color} style={{ fontSize: 12, fontWeight: '700' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start' }}>
+      <Ionicons name="book-outline" size={14} color={t.accent} />
+      <BText variant="caption" color={t.accent} style={{ fontFamily: fonts.uiSemibold, fontSize: 12.5 }}>
         {formatRef(book, chapter, verse)}
       </BText>
     </View>
   );
 }
 
-// A note in the two-column grid. Tinted when the note has a color.
+// A note in the two-column grid: a white card with a short color bar on top when the note has a color.
 export function NoteCard({ note, onPress }) {
   const t = useTheme();
   const { text, todos } = parseNoteBody(note.body);
   const tags = parseTags(note.tags);
-  const tinted = !!note.color;
-  const bg = tinted ? highlightFill(note.color, t.mode) : t.surface;
+  const swatch = HIGHLIGHTS.find((h) => h.id === note.color);
   const shown = todos.slice(0, 3);
   return (
     <Pressable
@@ -44,35 +31,34 @@ export function NoteCard({ note, onPress }) {
       accessibilityRole="button"
       accessibilityLabel={`Note: ${note.title || 'Untitled'}`}
       style={({ pressed }) => ({
-        backgroundColor: bg,
-        borderRadius: 22,
+        backgroundColor: pressed ? t.surfaceAlt : t.surface,
+        borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: tinted ? 'transparent' : t.line,
+        borderColor: t.line,
         padding: space.md,
-        gap: 8,
-        opacity: pressed ? 0.9 : 1,
+        gap: space.sm,
       })}
     >
+      {swatch ? (
+        <View style={{ width: 32, height: 4, borderRadius: 2, backgroundColor: swatch.color }} />
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-        <BText
-          numberOfLines={2}
-          style={{ flex: 1, fontFamily: fonts.heading, fontSize: 17, lineHeight: 22, color: t.ink }}
-        >
+        <BText variant="heading" numberOfLines={2} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
           {note.title || (text ? noteSnippet(text, 40) : 'Untitled note')}
         </BText>
-        {note.pinned ? <Ionicons name="pin" size={14} color={t.inkSoft} style={{ marginTop: 4 }} /> : null}
+        {note.pinned ? <Ionicons name="pin" size={14} color={t.inkSoft} style={{ marginTop: 3 }} /> : null}
       </View>
       {text && note.title ? (
-        <BText variant="caption" numberOfLines={5} style={{ color: t.ink, lineHeight: 19, fontSize: 13 }}>
+        <BText variant="caption" numberOfLines={5} style={{ color: t.ink, lineHeight: 19, fontSize: 13.5, opacity: 0.85 }}>
           {noteSnippet(text, 160)}
         </BText>
       ) : null}
       {shown.length ? (
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: 6 }}>
           {shown.map((todo, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons
-                name={todo.checked ? 'checkbox' : 'square-outline'}
+                name={todo.checked ? 'checkmark-circle' : 'ellipse-outline'}
                 size={16}
                 color={todo.checked ? t.accent : t.inkSoft}
               />
@@ -81,9 +67,8 @@ export function NoteCard({ note, onPress }) {
                 numberOfLines={1}
                 style={{
                   flex: 1,
-                  color: t.ink,
+                  color: todo.checked ? t.inkSoft : t.ink,
                   textDecorationLine: todo.checked ? 'line-through' : 'none',
-                  opacity: todo.checked ? 0.6 : 1,
                 }}
               >
                 {todo.text}
@@ -97,7 +82,7 @@ export function NoteCard({ note, onPress }) {
           ) : null}
         </View>
       ) : null}
-      {note.book ? <VerseChip book={note.book} chapter={note.chapter} verse={note.verse} color={t.accent} /> : null}
+      {note.book ? <VerseLink book={note.book} chapter={note.chapter} verse={note.verse} /> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
         <BText variant="caption" soft numberOfLines={1} style={{ flex: 1, fontSize: 12 }}>
           {tags.slice(0, 2).map((x) => `#${x}`).join('  ')}
@@ -110,7 +95,7 @@ export function NoteCard({ note, onPress }) {
   );
 }
 
-const ANSWERED = { bgLight: 'rgba(64,129,106,0.14)', bgDark: 'rgba(159,209,182,0.16)', light: '#2F6B55', dark: '#9FD1B6' };
+const ANSWERED = { bgLight: 'rgba(31,157,107,0.12)', bgDark: 'rgba(95,211,160,0.16)', light: '#1F7A55', dark: '#5FD3A0' };
 
 export function PrayerCard({ prayer, onPress, onPray }) {
   const t = useTheme();
@@ -126,33 +111,32 @@ export function PrayerCard({ prayer, onPress, onPray }) {
       accessibilityRole="button"
       accessibilityLabel={`Prayer: ${p.title}${p.answered ? ', answered' : ''}`}
       style={({ pressed }) => ({
-        backgroundColor: t.surface,
-        borderRadius: 22,
+        backgroundColor: pressed ? t.surfaceAlt : t.surface,
+        borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: p.answered ? answeredColor : t.line,
+        borderColor: t.line,
         padding: space.md,
-        gap: 10,
-        opacity: pressed ? 0.92 : 1,
+        gap: space.sm,
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
+            width: 40,
+            height: 40,
+            borderRadius: 10,
             backgroundColor: badgeBg,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Ionicons name={p.answered ? 'checkmark-circle' : category.icon} size={22} color={badgeFg} />
+          <Ionicons name={p.answered ? 'checkmark-circle' : category.icon} size={20} color={badgeFg} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <BText variant="caption" color={badgeFg} style={{ fontWeight: '700' }}>
+          <BText variant="caption" color={badgeFg} style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
             {p.answered ? 'Answered' : category.label}
           </BText>
-          <BText numberOfLines={1} style={{ fontFamily: fonts.heading, fontSize: 17, lineHeight: 23, color: t.ink }}>
+          <BText variant="heading" numberOfLines={1}>
             {p.title}
           </BText>
         </View>
@@ -161,19 +145,18 @@ export function PrayerCard({ prayer, onPress, onPray }) {
             icon={prayedToday ? 'heart' : 'heart-outline'}
             label={prayedToday ? 'Prayed today' : 'Mark prayed today'}
             color={prayedToday ? t.rose : t.inkSoft}
-            variant="outline"
             onPress={onPray}
           />
         ) : null}
       </View>
       {p.body ? (
-        <BText variant="caption" numberOfLines={2} style={{ color: t.ink, lineHeight: 19, fontSize: 13 }}>
+        <BText variant="caption" numberOfLines={2} style={{ color: t.ink, lineHeight: 19, fontSize: 13.5, opacity: 0.85 }}>
           {p.body}
         </BText>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-        {p.verse ? <VerseChip book={p.verse.book} chapter={p.verse.chapter} verse={p.verse.verse} color={t.accent} /> : null}
-        <BText variant="caption" soft>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' }}>
+        {p.verse ? <VerseLink book={p.verse.book} chapter={p.verse.chapter} verse={p.verse.verse} /> : null}
+        <BText variant="caption" soft style={{ fontSize: 12 }}>
           Prayed {p.prayedDates.length} {p.prayedDates.length === 1 ? 'day' : 'days'}
         </BText>
         {p.reminder.enabled ? <Ionicons name="notifications-outline" size={14} color={t.inkSoft} /> : null}

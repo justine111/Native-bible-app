@@ -17,8 +17,6 @@ import {
 } from "../beui";
 import { formatRef } from "../data/books";
 import { deleteNote, getNote, getVerseText, saveNote } from "../db/queries";
-import { ensureVersion } from "../db/seed";
-import { isOnlineVersion } from "../services/onlineBible";
 import { useSettings } from "../store/settings";
 import { parseNoteBody, parseTags, serializeNoteBody, tagsToString } from "../utils/noteText";
 import { parseReference } from "../utils/reference";
@@ -83,11 +81,7 @@ export default function NoteEditorScreen({ navigation, route }) {
       return undefined;
     }
     let alive = true;
-    (isOnlineVersion(textVersion)
-      ? getVerseText(textVersion, ref.book, ref.chapter, ref.verse)
-      : ensureVersion(textVersion).then(() =>
-          getVerseText(textVersion, ref.book, ref.chapter, ref.verse)
-        ))
+    getVerseText(textVersion, ref.book, ref.chapter, ref.verse)
       .then((value) => alive && setRefText(value))
       .catch(() => {});
     return () => {
