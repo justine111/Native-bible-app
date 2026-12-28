@@ -132,6 +132,8 @@ const MAP = {
   "pause": [Pause, { fill: true }],
   "pause-circle": [CirclePause, { sw: 2 }],
   "people-outline": [Users, {}],
+  "person-outline": [PersonStanding, {}],
+  "person-circle-outline": [PersonStanding, {}],
   "pin": [Pin, { fill: true }],
   "pin-outline": [Pin, {}],
   "play": [Play, { fill: true }],

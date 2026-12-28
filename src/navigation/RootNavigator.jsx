@@ -44,6 +44,7 @@ import StoryScreen from "../screens/StoryScreen";
 import StudyScreen from "../screens/StudyScreen";
 import TodayScreen from "../screens/TodayScreen";
 import VerseCardScreen from "../screens/VerseCardScreen";
+import OnboardingScreen from "../screens/OnboardingScreen";
 import { useMiniPlayer } from "../store/miniPlayer";
 
 const Tab = createBottomTabNavigator();
@@ -296,7 +297,7 @@ function Tabs() {
   );
 }
 
-export default function RootNavigator() {
+function MainNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{
@@ -347,4 +348,33 @@ export default function RootNavigator() {
       />
     </Stack.Navigator>
   );
+}
+
+export default function RootNavigator({
+  hasCompletedOnboarding,
+  onOnboardingComplete,
+}) {
+  if (!hasCompletedOnboarding) {
+    return (
+      <Stack.Navigator
+        initialRouteName="Onboarding"
+        screenOptions={{
+          headerShown: false,
+          animation: "fade",
+          gestureEnabled: false,
+        }}
+      >
+        <Stack.Screen name="Onboarding">
+          {(props) => (
+            <OnboardingScreen
+              {...props}
+              onComplete={onOnboardingComplete}
+            />
+          )}
+        </Stack.Screen>
+      </Stack.Navigator>
+    );
+  }
+
+  return <MainNavigator />;
 }

@@ -32,6 +32,7 @@ import { ThemeProvider, fonts, useTheme } from './src/beui';
 import RootNavigator from './src/navigation/RootNavigator';
 import { useSettings, useSettingsHydrated } from './src/store/settings';
 import { useReducedMotionPreference } from './src/hooks/use-reduced-motion';
+import { hasCompletedOnboarding } from './src/services/onboarding';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -42,7 +43,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-function Shell() {
+function Shell({ onboardingCompleted, onOnboardingComplete }) {
   const t = useTheme();
   const themeMode = useSettings((s) => s.themeMode);
   useEffect(() => {
@@ -63,7 +64,10 @@ function Shell() {
   return (
     <NavigationContainer theme={navTheme}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
-      <RootNavigator />
+      <RootNavigator
+        hasCompletedOnboarding={onboardingCompleted}
+        onOnboardingComplete={onOnboardingComplete}
+      />
     </NavigationContainer>
   );
 }
@@ -210,6 +214,7 @@ export default function App() {
   const [splashPrevented, setSplashPrevented] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashExiting, setSplashExiting] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(null);
   const hydrated = useSettingsHydrated();
   const themeMode = useSettings((s) => s.themeMode);
   const [fontsLoaded, fontError] = useFonts({
@@ -222,7 +227,20 @@ export default function App() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
-  const appReady = hydrated && (fontsLoaded || fontError);
+  const appReady =
+    hydrated &&
+    (fontsLoaded || fontError) &&
+    onboardingCompleted !== null;
+
+  useEffect(() => {
+    let alive = true;
+    hasCompletedOnboarding().then((completed) => {
+      if (alive) setOnboardingCompleted(completed);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -263,7 +281,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider mode={themeMode}>
-        {appReady && <Shell />}
+        {appReady && (
+          <Shell
+            onboardingCompleted={onboardingCompleted}
+            onOnboardingComplete={() => setOnboardingCompleted(true)}
+          />
+        )}
         {splashVisible && <VerseaSplash exiting={splashExiting} />}
       </ThemeProvider>
     </SafeAreaProvider>

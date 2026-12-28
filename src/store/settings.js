@@ -17,6 +17,7 @@ export const useSettings = create(
       lineSpacing: 1.62,
       paragraphMode: false,
       speechRate: 0.95,
+      voiceProfileId: 'girl-1',
       voiceId: null,
       voiceLanguage: null,
       autoAdvance: true, // keep narrating into the next chapter
@@ -33,6 +34,7 @@ export const useSettings = create(
       setLineSpacing: (lineSpacing) => set({ lineSpacing }),
       setParagraphMode: (paragraphMode) => set({ paragraphMode }),
       setSpeechRate: (speechRate) => set({ speechRate }),
+      setVoiceProfileId: (voiceProfileId) => set({ voiceProfileId }),
       setVoiceId: (voiceId) => set({ voiceId }),
       setVoiceLanguage: (voiceLanguage) => set({ voiceLanguage }),
       setAutoAdvance: (autoAdvance) => set({ autoAdvance }),

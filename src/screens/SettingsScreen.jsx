@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Platform, ScrollView, Switch, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -15,7 +15,6 @@ import {
   CardContent,
   CardDescription,
   Chip,
-  Divider,
   ProgressBar,
   Row,
   Screen,
@@ -35,7 +34,9 @@ import {
 } from "../db/seed";
 import { useVersions } from "../hooks/useVersions";
 import { isOnlineVersion } from "../services/onlineBible";
+import { getUserName } from "../services/onboarding";
 import { useSettings } from "../store/settings";
+import { resolveNarrationVoiceOptions } from "../data/narrationVoices";
 
 const RATES = [
   [0.75, "Slow"],
@@ -75,6 +76,17 @@ export default function SettingsScreen() {
   const [voices, setVoices] = useState([]);
   const [voiceSheet, setVoiceSheet] = useState(false);
   const [importing, setImporting] = useState(null); // null | progress 0..1
+  const [userName, setUserName] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    getUserName().then((name) => {
+      if (alive) setUserName(name);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     Speech.getAvailableVoicesAsync()
@@ -90,7 +102,14 @@ export default function SettingsScreen() {
       .catch(() => setVoices([]));
   }, []);
 
-  const currentVoice = voices.find((v) => v.identifier === s.voiceId);
+  const voiceOptions = useMemo(
+    () => resolveNarrationVoiceOptions(voices),
+    [voices],
+  );
+  const currentVoice =
+    voiceOptions.find((option) => option.id === s.voiceProfileId) ||
+    voiceOptions.find((option) => option.voice?.identifier === s.voiceId) ||
+    voiceOptions[0];
   const versionsByLanguage = versions.reduce((groups, version) => {
     const language = languageName(version.language);
     if (!groups[language]) groups[language] = [];
@@ -211,6 +230,17 @@ export default function SettingsScreen() {
         <BText variant="display" style={{ paddingHorizontal: space.lg }}>
           Settings
         </BText>
+
+        <Section title="Profile">
+          <Row
+            title="Account name"
+            subtitle={userName || "Not set"}
+            icon="person-outline"
+            right={
+              <Ionicons name="person-circle-outline" size={24} color={t.accent} />
+            }
+          />
+        </Section>
 
         <Section title="Appearance">
           <View style={{ paddingHorizontal: space.lg }}>
@@ -373,7 +403,7 @@ export default function SettingsScreen() {
         <Section title="Audio narration">
           <Row
             title="Voice"
-            subtitle={currentVoice ? currentVoice.name : "Device default"}
+            subtitle={currentVoice?.label || "Girl 1"}
             onPress={() => setVoiceSheet(true)}
             right={
               <Ionicons name="chevron-forward" size={18} color={t.inkSoft} />
@@ -508,36 +538,26 @@ export default function SettingsScreen() {
         title="Narration voice"
       >
         <ScrollView>
-          <Row
-            title="Device default"
-            style={{ paddingHorizontal: 0 }}
-            right={
-              !s.voiceId ? (
-                <Ionicons name="checkmark" size={20} color={t.accent} />
-              ) : null
-            }
-            onPress={() => {
-              s.setVoiceId(null);
-              s.setVoiceLanguage(null);
-              previewVoice(null);
-            }}
-          />
-          <Divider />
-          {voices.map((v) => (
+          {voiceOptions.map((option) => (
             <Row
-              key={v.identifier}
-              title={v.name}
-              subtitle={v.language}
+              key={option.id}
+              title={option.label}
+              subtitle={
+                option.voice
+                  ? `${option.subtitle} · ${option.voice.name}`
+                  : option.subtitle
+              }
               style={{ paddingHorizontal: 0 }}
               right={
-                v.identifier === s.voiceId ? (
+                option.id === s.voiceProfileId ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
               }
               onPress={() => {
-                s.setVoiceId(v.identifier);
-                s.setVoiceLanguage(v.language || null);
-                previewVoice(v.identifier);
+                s.setVoiceProfileId(option.id);
+                s.setVoiceId(option.voice?.identifier || null);
+                s.setVoiceLanguage(option.voice?.language || null);
+                previewVoice(option.voice?.identifier);
               }}
             />
           ))}

@@ -1,4 +1,4 @@
-package com.example.bibleapp
+package com.versea.bibleapp
 
 import android.app.Application
 import android.content.res.Configuration

@@ -1,4 +1,4 @@
-package com.example.bibleapp
+package com.versea.bibleapp
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

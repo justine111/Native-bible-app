@@ -5,20 +5,20 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/img/versea.jpg",
+    "icon": "./assets/img/versea-adaptive.png",
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.example.bibleapp",
-      "icon": "./assets/img/versea.jpg"
+      "bundleIdentifier": "com.versea.bibleapp",
+      "icon": "./assets/img/versea-adaptive.png"
     },
     "android": {
-      "package": "com.example.bibleapp",
-      "icon": "./assets/img/versea.jpg",
+      "package": "com.versea.bibleapp",
+      "icon": "./assets/img/versea-adaptive.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/img/versea.jpg",
+        "foregroundImage": "./assets/img/versea-adaptive.png",
         "backgroundColor": "#06133C"
       }
     },

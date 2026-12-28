@@ -263,9 +263,9 @@ export default function TodayScreen({ navigation }) {
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Image
-              source={require("../../assets/img/versea.png")}
+              source={require("../../assets/img/versea.jpg")}
               resizeMode="contain"
-              style={{ width: 28, height: 28, borderRadius: 8 }}
+              style={{ width: 28, height: 28, borderRadius: 10 }}
             />
             <BText variant="title" style={{ color: t.header }}>
               Versea
