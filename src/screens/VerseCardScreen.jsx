@@ -76,11 +76,11 @@ export default function VerseCardScreen({ navigation, route }) {
           <BText variant="label" style={{ color: style.accent, textAlign: 'center' }}>
             {formatRef(book, chapter, verse)}
           </BText>
-          {attribution ? (
+          {/* {attribution ? (
             <BText variant="caption" style={{ color: style.accent, textAlign: 'center' }}>
               {attribution}
             </BText>
-          ) : null}
+          ) : null} */}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.sm }}>
           {CARD_STYLES.map((option, index) => (

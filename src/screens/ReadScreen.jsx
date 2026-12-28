@@ -45,6 +45,8 @@ export default function ReadScreen({ navigation, route }) {
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
   const voiceLanguage = useSettings((s) => s.voiceLanguage);
+  const narrationSource = useSettings((s) => s.narrationSource);
+  const audioBibleStableId = useSettings((s) => s.audioBibleStableId);
   const autoAdvance = useSettings((s) => s.autoAdvance);
   const setPosition = useSettings((s) => s.setPosition);
   const setVersion = useSettings((s) => s.setVersion);
@@ -131,6 +133,10 @@ export default function ReadScreen({ navigation, route }) {
     rate: speechRate,
     voiceId,
     voiceLanguage: voiceLanguage || versionInfo?.language,
+    audioBibleStableId:
+      narrationSource === "youversion" ? audioBibleStableId : null,
+    book,
+    chapter,
     onFinished: handleFinished,
   });
   const [timerVisible, setTimerVisible] = useState(false);
@@ -161,7 +167,7 @@ export default function ReadScreen({ navigation, route }) {
   // Any change of place stops the current narration; autoplay restarts it once the new text is in.
   useEffect(() => {
     stopNarration();
-  }, [book, chapter, version, stopNarration]);
+  }, [book, chapter, version, audioBibleStableId, stopNarration]);
 
   useEffect(() => {
     if (autoPlayRef.current && !data.loading && data.verses.length) {

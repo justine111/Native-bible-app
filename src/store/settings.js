@@ -20,6 +20,8 @@ export const useSettings = create(
       voiceProfileId: 'girl-1',
       voiceId: null,
       voiceLanguage: null,
+      narrationSource: 'device',
+      audioBibleStableId: null,
       autoAdvance: true, // keep narrating into the next chapter
       readingReminder: { enabled: false, hour: 8, minute: 0 },
       allowOnlineContent: false,
@@ -37,6 +39,8 @@ export const useSettings = create(
       setVoiceProfileId: (voiceProfileId) => set({ voiceProfileId }),
       setVoiceId: (voiceId) => set({ voiceId }),
       setVoiceLanguage: (voiceLanguage) => set({ voiceLanguage }),
+      setNarrationSource: (narrationSource) => set({ narrationSource }),
+      setAudioBibleStableId: (audioBibleStableId) => set({ audioBibleStableId }),
       setAutoAdvance: (autoAdvance) => set({ autoAdvance }),
       setReadingReminder: (readingReminder) => set({ readingReminder }),
       setAllowOnlineContent: (allowOnlineContent) => set({ allowOnlineContent }),

@@ -5,6 +5,8 @@ import { useSettings } from '../store/settings';
 const API_BASE = 'https://api.youversion.com/v1';
 const responseCache = new Map();
 let catalogPromise = null;
+let audioCatalogPromise = null;
+const audioBibleIdCache = new Map();
 const BOOK_CODE_OVERRIDES = { 26: 'EZK', 29: 'JOL', 34: 'NAM' };
 
 function youVersionBookCode(book) {
@@ -45,6 +47,7 @@ async function requestJson(path) {
     },
   });
   const body = await response.text();
+  if (response.status === 204) return null;
   let data;
   try {
     data = JSON.parse(body);
@@ -71,6 +74,7 @@ async function getBiblesForLanguage(language) {
       pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : ''
     }`;
     const page = await requestJson(`/bibles?${query}`);
+    if (!page) break;
     if (!Array.isArray(page.data)) throw new Error('YouVersion returned an invalid Bible catalog.');
     bibles.push(...page.data);
     if (page.next_page_token && seenTokens.has(page.next_page_token)) {
@@ -117,6 +121,61 @@ export function listYouVersionBibles() {
     });
   }
   return catalogPromise;
+}
+
+async function getAudioBiblesForLanguage(language) {
+    const bibles = [];
+    let pageToken = null;
+    do {
+      const query = `language_ranges%5B%5D=${encodeURIComponent(language)}&page_size=99${
+        pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : ''
+      }`;
+      const page = await requestJson(`/audio-bibles?${query}`);
+      if (!page || !Array.isArray(page.data)) break;
+      bibles.push(...page.data);
+      pageToken = page.next_page_token || null;
+    } while (pageToken);
+    return bibles;
+}
+
+export function listYouVersionAudioBibles() {
+    if (!audioCatalogPromise) {
+      audioCatalogPromise = Promise.all(['en', 'tl'].map(getAudioBiblesForLanguage))
+        .then((results) => {
+          const byStableId = new Map();
+          for (const bible of results.flat()) {
+            if (!bible?.stable_id || !bible?.title) continue;
+            byStableId.set(bible.stable_id, {
+              stableId: bible.stable_id,
+              title: bible.title,
+              language: bible.language_tag,
+              bibleIds: Array.isArray(bible.bible_ids) ? bible.bible_ids : [],
+              coverage: bible.coverage,
+              dramatized: Boolean(bible.dramatized),
+              hasTimings: Boolean(bible.has_timings),
+            });
+          }
+          return [...byStableId.values()].sort(
+            (a, b) => a.language.localeCompare(b.language) || a.title.localeCompare(b.title)
+          );
+        })
+        .finally(() => {
+          audioCatalogPromise = null;
+        });
+    }
+    return audioCatalogPromise;
+}
+
+export async function getYouVersionAudioBibleId(stableId) {
+    if (!stableId) throw new Error('Invalid YouVersion audio Bible.');
+    if (audioBibleIdCache.has(stableId)) return audioBibleIdCache.get(stableId);
+    const page = await requestJson(
+      `/audio-bibles?stable_ids%5B%5D=${encodeURIComponent(stableId)}&page_size=1`
+    );
+    const id = page?.data?.[0]?.id;
+    if (!id) throw new Error('This YouVersion audio Bible is not available.');
+    audioBibleIdCache.set(stableId, id);
+    return id;
 }
 
 async function getBibleMetadata(id) {
@@ -199,4 +258,28 @@ export async function getYouVersionChapter(remoteId, book, chapter) {
   ]);
   if (typeof passage.content !== 'string') throw new Error('YouVersion returned no chapter content.');
   return { verses: parseYouVersionVerseHtml(passage.content), attribution: metadata.attribution };
+}
+
+export async function getYouVersionAudioChapter(stableId, book, chapter) {
+  if (!useSettings.getState().allowOnlineContent) {
+    throw new Error('Enable online content in Settings to play YouVersion audio.');
+  }
+  const bookInfo = BOOKS[book - 1];
+  if (!bookInfo || !Number.isInteger(chapter) || chapter < 1) {
+    throw new Error('Invalid YouVersion audio chapter reference.');
+  }
+  const audioBibleId = await getYouVersionAudioBibleId(stableId);
+  const passage = await requestJson(
+    `/audio-bibles/${encodeURIComponent(audioBibleId)}/books/${youVersionBookCode(bookInfo)}/chapters/${chapter}`
+  );
+  const playback = Array.isArray(passage?.playback_sources)
+    ? passage.playback_sources.find((source) => source?.format === 'mp3') ||
+      passage.playback_sources.find((source) => source?.url)
+    : null;
+  if (!playback?.url) throw new Error('YouVersion returned no playable audio chapter.');
+  return {
+    url: playback.url,
+    durationMs: passage.duration_ms,
+    timings: Array.isArray(passage.timings) ? passage.timings : [],
+  };
 }

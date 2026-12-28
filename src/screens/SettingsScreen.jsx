@@ -35,6 +35,10 @@ import {
 import { useVersions } from "../hooks/useVersions";
 import { isOnlineVersion } from "../services/onlineBible";
 import { getUserName } from "../services/onboarding";
+import {
+  isYouVersionConfigured,
+  listYouVersionAudioBibles,
+} from "../services/youversion";
 import { useSettings } from "../store/settings";
 import { resolveNarrationVoiceOptions } from "../data/narrationVoices";
 
@@ -75,6 +79,9 @@ export default function SettingsScreen() {
   const { versions, refresh, onlineError } = useVersions();
   const [voices, setVoices] = useState([]);
   const [voiceSheet, setVoiceSheet] = useState(false);
+  const [audioBibles, setAudioBibles] = useState([]);
+  const [audioBiblesLoading, setAudioBiblesLoading] = useState(false);
+  const [audioBiblesError, setAudioBiblesError] = useState("");
   const [importing, setImporting] = useState(null); // null | progress 0..1
   const [userName, setUserName] = useState(null);
 
@@ -87,6 +94,31 @@ export default function SettingsScreen() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (!s.allowOnlineContent || !isYouVersionConfigured()) {
+      setAudioBibles([]);
+      setAudioBiblesError("");
+      setAudioBiblesLoading(false);
+      return undefined;
+    }
+    setAudioBiblesLoading(true);
+    setAudioBiblesError("");
+    listYouVersionAudioBibles()
+      .then((bibles) => {
+        if (alive) setAudioBibles(bibles);
+      })
+      .catch((error) => {
+        if (alive) setAudioBiblesError(String(error.message || error));
+      })
+      .finally(() => {
+        if (alive) setAudioBiblesLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [s.allowOnlineContent]);
 
   useEffect(() => {
     Speech.getAvailableVoicesAsync()
@@ -106,10 +138,23 @@ export default function SettingsScreen() {
     () => resolveNarrationVoiceOptions(voices),
     [voices],
   );
+  const selectedAudioBible = audioBibles.find(
+    (bible) => bible.stableId === s.audioBibleStableId,
+  );
   const currentVoice =
-    voiceOptions.find((option) => option.id === s.voiceProfileId) ||
-    voiceOptions.find((option) => option.voice?.identifier === s.voiceId) ||
-    voiceOptions[0];
+    s.narrationSource === "youversion"
+      ? selectedAudioBible
+        ? {
+            label: selectedAudioBible.title,
+            subtitle: "YouVersion audio Bible",
+          }
+        : {
+          label: "YouVersion audio Bible",
+          subtitle: "Choose a recording",
+        }
+      : voiceOptions.find((option) => option.id === s.voiceProfileId) ||
+        voiceOptions.find((option) => option.voice?.identifier === s.voiceId) ||
+        voiceOptions[0];
   const versionsByLanguage = versions.reduce((groups, version) => {
     const language = languageName(version.language);
     if (!groups[language]) groups[language] = [];
@@ -151,6 +196,10 @@ export default function SettingsScreen() {
 
   const setOnlineAccess = (enabled) => {
     if (!enabled && isOnlineVersion(s.version)) s.setVersion("kjv");
+    if (!enabled) {
+      s.setNarrationSource("device");
+      s.setAudioBibleStableId(null);
+    }
     s.setAllowOnlineContent(enabled);
   };
 
@@ -538,6 +587,9 @@ export default function SettingsScreen() {
         title="Narration voice"
       >
         <ScrollView>
+          <BText variant="caption" soft style={{ paddingVertical: space.sm }}>
+            Device voices
+          </BText>
           {voiceOptions.map((option) => (
             <Row
               key={option.id}
@@ -549,11 +601,13 @@ export default function SettingsScreen() {
               }
               style={{ paddingHorizontal: 0 }}
               right={
+                s.narrationSource !== "youversion" &&
                 option.id === s.voiceProfileId ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
               }
               onPress={() => {
+                s.setNarrationSource("device");
                 s.setVoiceProfileId(option.id);
                 s.setVoiceId(option.voice?.identifier || null);
                 s.setVoiceLanguage(option.voice?.language || null);
@@ -565,6 +619,61 @@ export default function SettingsScreen() {
             <BText variant="caption" soft style={{ paddingVertical: space.md }}>
               No voices were reported by this device. Install one in your system
               text to speech settings.
+            </BText>
+          ) : null}
+
+          <BText
+            variant="caption"
+            soft
+            style={{ paddingTop: space.lg, paddingBottom: space.sm }}
+          >
+            YouVersion audio Bibles
+          </BText>
+          {audioBibles.map((bible) => (
+            <Row
+              key={bible.stableId}
+              title={bible.title}
+              subtitle={`${languageName(bible.language)} · ${
+                bible.dramatized ? "Dramatized" : "Narrated"
+              }`}
+              style={{ paddingHorizontal: 0 }}
+              right={
+                s.narrationSource === "youversion" &&
+                bible.stableId === s.audioBibleStableId ? (
+                  <Ionicons name="checkmark" size={20} color={t.accent} />
+                ) : null
+              }
+              onPress={() => {
+                s.setNarrationSource("youversion");
+                s.setAudioBibleStableId(bible.stableId);
+              }}
+            />
+          ))}
+          {audioBiblesLoading ? (
+            <BText variant="caption" soft style={{ paddingVertical: space.md }}>
+              Loading YouVersion audio Bibles…
+            </BText>
+          ) : null}
+          {!audioBiblesLoading &&
+          s.allowOnlineContent &&
+          !audioBibles.length &&
+          !audioBiblesError ? (
+            <BText variant="caption" soft style={{ paddingVertical: space.md }}>
+              No YouVersion audio Bibles are available for this app key.
+            </BText>
+          ) : null}
+          {!s.allowOnlineContent ? (
+            <BText variant="caption" soft style={{ paddingVertical: space.md }}>
+              Turn on Allow online content to load YouVersion audio Bibles.
+            </BText>
+          ) : null}
+          {audioBiblesError ? (
+            <BText
+              variant="caption"
+              color={t.danger}
+              style={{ paddingVertical: space.md }}
+            >
+              Could not load YouVersion audio Bibles: {audioBiblesError}
             </BText>
           ) : null}
         </ScrollView>
