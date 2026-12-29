@@ -65,6 +65,13 @@ export default function StoryCover({
         backgroundColor: background,
       }}
     >
+      {hasFallback ? (
+        <Image
+          source={fallbackSource}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFillObject}
+        />
+      ) : null}
       {hasRemoteThumbnail ? (
         <Image
           source={typeof thumbnail === "string" ? { uri: thumbnail } : thumbnail}
@@ -73,14 +80,7 @@ export default function StoryCover({
           style={StyleSheet.absoluteFillObject}
         />
       ) : null}
-      {!hasRemoteThumbnail && hasFallback ? (
-        <Image
-          source={fallbackSource}
-          resizeMode="cover"
-          style={StyleSheet.absoluteFillObject}
-        />
-      ) : null}
-      {!hasRemoteThumbnail && !hasFallback ? (
+      {!hasFallback ? (
         <>
           <View
             style={{

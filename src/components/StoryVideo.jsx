@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Linking,
   View,
   useWindowDimensions,
@@ -24,6 +23,7 @@ import { getStoryVideo, setStoryVideo } from "../db/queries";
 import { useSettings } from "../store/settings";
 import { parseVideoSource } from "../utils/video";
 import StoryCover from "./StoryCover";
+import { getStoryHeroImage } from "../data/heroImages";
 
 function VideoPoster({ story, thumbnail, loading = true }) {
   return (
@@ -42,15 +42,13 @@ function VideoPoster({ story, thumbnail, loading = true }) {
         backgroundColor: "#111827",
       }}
     >
-      {thumbnail ? (
-        <Image
-          source={{ uri: thumbnail }}
-          resizeMode="cover"
-          style={{ position: "absolute", width: "100%", height: "100%" }}
-        />
-      ) : (
-        <StoryCover story={story} aspectRatio={16 / 9} />
-      )}
+      <StoryCover
+        story={story}
+        aspectRatio={16 / 9}
+        showTitle={false}
+        thumbnail={thumbnail}
+        fallbackSource={getStoryHeroImage(story.id)}
+      />
       <View
         style={{
           alignItems: "center",
@@ -307,7 +305,13 @@ export default function StoryVideo({ story, navigation }) {
       ) : (
         <View style={{ gap: space.md }}>
           <View style={{ borderRadius: radius.lg, overflow: "hidden" }}>
-            <StoryCover story={story} aspectRatio={16 / 9} showTitle={false} thumbnail={thumbnail} />
+            <StoryCover
+              story={story}
+              aspectRatio={16 / 9}
+              showTitle={false}
+              thumbnail={thumbnail}
+              fallbackSource={getStoryHeroImage(story.id)}
+            />
             <View
               pointerEvents="none"
               style={{

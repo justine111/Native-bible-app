@@ -3,7 +3,7 @@
 // BibleProject videos are selected by passage. A device override can still be
 // attached from inside the app (Stories > open a story > Add video).
 export const STORY_VIDEOS = {
-  creation: 'https://bibleproject.com/videos/genesis-1/',
+  creation: 'https://bibleproject.com/videos/genesis-1-11/',
   eden: 'https://bibleproject.com/videos/genesis-1-11/',
   fall: 'https://bibleproject.com/videos/genesis-1-11/',
   'cain-abel': 'https://bibleproject.com/videos/genesis-1-11/',

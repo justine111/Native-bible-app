@@ -20,6 +20,7 @@ import { formatRef, getBook } from "../data/books";
 import { getCategory } from "../data/bookCategories";
 import { getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds";
 import { getStory, getStoryVideoThumbnail } from "../data/stories";
+import { getStoryHeroImage } from "../data/heroImages";
 import { getVerseText } from "../db/queries";
 import { useDailyPhoto } from "../hooks/useDailyPhoto";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
@@ -103,7 +104,13 @@ function StoryTile({ story, onPress, allowOnline }) {
         opacity: pressed ? 0.88 : 1,
       })}
     >
-      <StoryCover story={story} showTitle={false} aspectRatio={148 / 190} thumbnail={thumbnail} />
+      <StoryCover
+        story={story}
+        showTitle={false}
+        aspectRatio={148 / 190}
+        thumbnail={thumbnail}
+        fallbackSource={getStoryHeroImage(story.id)}
+      />
       <View
         pointerEvents="none"
         style={{
