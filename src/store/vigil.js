@@ -133,10 +133,15 @@ export const useVigilStore = create(
       name: 'versea-vigil-v1',
       version: 2,
       storage: createJSONStorage(() => AsyncStorage),
-      migrate: (persisted) => ({
-        ...persisted,
-        prayers: (persisted?.prayers || []).map(normalizePrayer),
-      }),
+      migrate: (persisted) => {
+        if (!persisted || typeof persisted !== 'object') return {};
+        return {
+          ...persisted,
+          prayers: Array.isArray(persisted.prayers)
+            ? persisted.prayers.map(normalizePrayer)
+            : [],
+        };
+      },
     },
   ),
 );

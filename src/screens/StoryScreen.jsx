@@ -2,17 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import {
   BText,
+  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  IconButton,
   ProgressBar,
   Screen,
   fonts,
   space,
   useTheme,
 } from '../beui';
-import { Button, IconButton } from '../components/vui';
 import NarrationBar from '../components/NarrationBar';
 import SleepTimerSheet from '../components/SleepTimerSheet';
 import StoryRegionMap from '../components/StoryRegionMap';
@@ -97,32 +98,41 @@ export default function StoryScreen({ navigation, route }) {
     voiceLanguage: voiceLanguage || versionLanguage,
   });
   const sleepTimer = useSleepTimer(narration.stop);
+  const {
+    status: narrationStatus,
+    index: narrationIndex,
+    play: narrationPlay,
+    pause: narrationPause,
+    skip: narrationSkip,
+    stop: narrationStop,
+  } = narration;
+  const { cancel: cancelSleepTimer } = sleepTimer;
 
   useEffect(() => {
-    if (narration.status === 'idle') sleepTimer.cancel();
-  }, [narration.status, sleepTimer.cancel]);
+    if (narrationStatus === 'idle') cancelSleepTimer();
+  }, [narrationStatus, cancelSleepTimer]);
 
   useEffect(() => {
-    if (narration.status === 'idle') {
+    if (narrationStatus === 'idle') {
       clearMiniPlayer(miniPlayerOwner);
       return;
     }
     setMiniPlayer({
-      status: narration.status,
-      index: narration.index,
+      status: narrationStatus,
+      index: narrationIndex,
       total: passage.length,
       title: story.title,
       remainingSeconds: sleepTimer.remainingSeconds,
       onSetTimer: () => setTimerVisible(true),
       onToggle: () => {
-        if (narration.status === 'playing') narration.pause();
-        else narration.play();
+        if (narrationStatus === 'playing') narrationPause();
+        else narrationPlay();
       },
-      onPrev: () => narration.skip(-1),
-      onNext: () => narration.skip(1),
-      onStop: narration.stop,
+      onPrev: () => narrationSkip(-1),
+      onNext: () => narrationSkip(1),
+      onStop: narrationStop,
     }, miniPlayerOwner);
-  }, [narration.status, narration.index, narration.play, narration.pause, narration.skip, narration.stop, passage.length, story, sleepTimer.remainingSeconds, setMiniPlayer, clearMiniPlayer, miniPlayerOwner]);
+  }, [narrationStatus, narrationIndex, narrationPlay, narrationPause, narrationSkip, narrationStop, passage.length, story, sleepTimer.remainingSeconds, setMiniPlayer, clearMiniPlayer, miniPlayerOwner]);
 
   useEffect(() => () => clearMiniPlayer(miniPlayerOwner), [clearMiniPlayer, miniPlayerOwner]);
 

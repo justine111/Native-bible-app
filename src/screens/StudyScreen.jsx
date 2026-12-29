@@ -4,6 +4,7 @@ import Ionicons from "../beui/Icon";
 import { useFocusEffect } from '@react-navigation/native';
 import {
   BText,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -17,7 +18,6 @@ import {
   space,
   useTheme,
 } from '../beui';
-import { Button } from '../components/vui';
 import { PlanSummary, TodayReadings } from '../components/PlanCards';
 import { BOOKS, formatRef } from '../data/books';
 import { DEFAULT_VERSION } from '../data/versions';

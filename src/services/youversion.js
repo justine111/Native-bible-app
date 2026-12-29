@@ -155,15 +155,37 @@ export function listYouVersionAudioBibles() {
               hasTimings: Boolean(bible.has_timings),
             });
           }
-          return [...byStableId.values()].sort(
-            (a, b) => a.language.localeCompare(b.language) || a.title.localeCompare(b.title)
-          );
+          return [...byStableId.values()];
         })
         .finally(() => {
           audioCatalogPromise = null;
         });
     }
+
     return audioCatalogPromise;
+}
+
+function normalizedText(value) {
+  return String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+export function findMatchingYouVersionAudioBible(audioBibles, versionInfo) {
+  const remoteId = Number(versionInfo?.remoteId);
+  const abbreviation = normalizedText(versionInfo?.abbr);
+  if (!Number.isInteger(remoteId) || !abbreviation) return null;
+
+  return (
+    audioBibles.find(
+      (bible) =>
+        !bible.dramatized &&
+        bible.bibleIds.includes(remoteId) &&
+        normalizedText(bible.title).includes(abbreviation)
+    ) || null
+  );
 }
 
 export async function getYouVersionAudioBibleId(stableId) {

@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, LayoutAnimation, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "../beui/Icon";
 import {
   BText,
   Chip,
+  IconButton,
   MorphingModal,
   MorphingModalHeader,
   ProgressBar,
@@ -12,11 +13,11 @@ import {
   Screen,
   Segmented,
   Sheet,
+  VPill,
   space,
   useTheme,
 } from "../beui";
 import ChapterView from "../components/ChapterView";
-import { IconButton, VPill } from "../components/vui";
 import NoteEditorSheet from "../components/NoteEditorSheet";
 import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
@@ -28,6 +29,11 @@ import { useNarration } from "../hooks/useNarration";
 import { useSleepTimer } from "../hooks/useSleepTimer";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { useVersions } from "../hooks/useVersions";
+import {
+  findMatchingYouVersionAudioBible,
+  isYouVersionConfigured,
+  listYouVersionAudioBibles,
+} from "../services/youversion";
 import { useSettings } from "../store/settings";
 import { useMiniPlayer } from "../store/miniPlayer";
 
@@ -45,8 +51,10 @@ export default function ReadScreen({ navigation, route }) {
   const speechRate = useSettings((s) => s.speechRate);
   const voiceId = useSettings((s) => s.voiceId);
   const voiceLanguage = useSettings((s) => s.voiceLanguage);
+  const narrationMode = useSettings((s) => s.narrationMode);
   const narrationSource = useSettings((s) => s.narrationSource);
   const audioBibleStableId = useSettings((s) => s.audioBibleStableId);
+  const allowOnlineContent = useSettings((s) => s.allowOnlineContent);
   const autoAdvance = useSettings((s) => s.autoAdvance);
   const setPosition = useSettings((s) => s.setPosition);
   const setVersion = useSettings((s) => s.setVersion);
@@ -75,6 +83,7 @@ export default function ReadScreen({ navigation, route }) {
   const [sizeSheet, setSizeSheet] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [popover, setPopover] = useState(null);
+  const [audioBibles, setAudioBibles] = useState([]);
   const autoPlayRef = useRef(false);
   const bookPlaylistRef = useRef(null);
   const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
@@ -82,6 +91,33 @@ export default function ReadScreen({ navigation, route }) {
   const versionInfo = versions.find((v) => v.id === version);
   const versionAbbr = versionInfo ? versionInfo.abbr : version.toUpperCase();
   const title = `${getBook(book).name}, chapter ${chapter}`;
+  const matchedAudioBible = useMemo(
+    () =>
+      narrationMode === "auto" &&
+      allowOnlineContent &&
+      isYouVersionConfigured()
+        ? findMatchingYouVersionAudioBible(audioBibles, versionInfo)
+        : null,
+    [allowOnlineContent, audioBibles, narrationMode, versionInfo],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    if (!allowOnlineContent || !isYouVersionConfigured()) {
+      setAudioBibles([]);
+      return undefined;
+    }
+    listYouVersionAudioBibles()
+      .then((bibles) => {
+        if (alive) setAudioBibles(bibles);
+      })
+      .catch(() => {
+        if (alive) setAudioBibles([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [allowOnlineContent]);
 
   useEffect(() => {
     if (!target) {
@@ -131,17 +167,26 @@ export default function ReadScreen({ navigation, route }) {
     verses: data.verses,
     title,
     rate: speechRate,
-    voiceId,
-    voiceLanguage: voiceLanguage || versionInfo?.language,
+    voiceId:
+      narrationMode === "manual" && narrationSource === "device"
+        ? voiceId
+        : null,
+    voiceLanguage:
+      narrationMode === "manual" && narrationSource === "device"
+        ? voiceLanguage || versionInfo?.language
+        : versionInfo?.language,
     audioBibleStableId:
-      narrationSource === "youversion" ? audioBibleStableId : null,
+      narrationMode === "auto"
+        ? matchedAudioBible?.stableId || null
+        : narrationSource === "youversion"
+          ? audioBibleStableId
+          : null,
     book,
     chapter,
     onFinished: handleFinished,
   });
   const [timerVisible, setTimerVisible] = useState(false);
   const sleepTimer = useSleepTimer(narration.stop);
-  const { stop: stopNarration, play: playNarration } = narration;
 
   useEffect(() => {
     if (narration.status === "idle") sleepTimer.cancel();
@@ -166,15 +211,15 @@ export default function ReadScreen({ navigation, route }) {
 
   // Any change of place stops the current narration; autoplay restarts it once the new text is in.
   useEffect(() => {
-    stopNarration();
-  }, [book, chapter, version, audioBibleStableId, stopNarration]);
+    narration.stop();
+  }, [book, chapter, version, audioBibleStableId, narration.stop]);
 
   useEffect(() => {
     if (autoPlayRef.current && !data.loading && data.verses.length) {
       autoPlayRef.current = false;
-      playNarration();
+      narration.play();
     }
-  }, [data.loading, data.verses, playNarration]);
+  }, [data.loading, data.verses, narration.play]);
 
   useEffect(() => {
     if (versionSheet) refreshVersions();

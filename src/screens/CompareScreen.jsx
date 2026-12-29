@@ -3,10 +3,12 @@ import { ScrollView, Text, View } from 'react-native';
 import Ionicons from "../beui/Icon";
 import {
   BText,
+  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  IconButton,
   Screen,
   Tabs,
   TabsList,
@@ -15,7 +17,6 @@ import {
   space,
   useTheme,
 } from '../beui';
-import { Button, IconButton } from '../components/vui';
 import { getBook } from '../data/books';
 import { getChapterVerses } from '../db/queries';
 import { ensureVersion } from '../db/seed';

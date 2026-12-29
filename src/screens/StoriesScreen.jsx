@@ -18,12 +18,12 @@ import {
   Chip,
   EmptyState,
   fonts,
+  IconButton,
   Screen,
   radius,
   space,
   useTheme,
 } from "../beui";
-import { IconButton } from "../components/vui";
 import { formatRef } from "../data/books";
 import { getStoryVideoThumbnail, storiesByTestament } from "../data/stories";
 import { useSettings } from "../store/settings";

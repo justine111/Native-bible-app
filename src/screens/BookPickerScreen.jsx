@@ -4,7 +4,9 @@ import Ionicons from "../beui/Icon";
 import Animated, { FadeIn } from 'react-native-reanimated';
 import {
   BText,
+  Button,
   Field,
+  IconButton,
   Row,
   Screen,
   Tabs,
@@ -14,7 +16,6 @@ import {
   space,
   useTheme,
 } from '../beui';
-import { Button, IconButton } from '../components/vui';
 import { NT_BOOKS, OT_BOOKS } from '../data/books';
 import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 import { useSettings } from '../store/settings';

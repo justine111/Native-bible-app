@@ -11,6 +11,7 @@ import {
 } from "../services/reminders";
 import {
   BText,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -25,7 +26,6 @@ import {
   space,
   useTheme,
 } from "../beui";
-import { Button } from "../components/vui";
 import {
   importCrossReferenceData,
   importTranslation,
@@ -142,7 +142,12 @@ export default function SettingsScreen() {
     (bible) => bible.stableId === s.audioBibleStableId,
   );
   const currentVoice =
-    s.narrationSource === "youversion"
+    s.narrationMode === "auto"
+      ? {
+          label: "Automatic",
+          subtitle: "Match the selected Bible version",
+        }
+      : s.narrationSource === "youversion"
       ? selectedAudioBible
         ? {
             label: selectedAudioBible.title,
@@ -197,6 +202,7 @@ export default function SettingsScreen() {
   const setOnlineAccess = (enabled) => {
     if (!enabled && isOnlineVersion(s.version)) s.setVersion("kjv");
     if (!enabled) {
+      s.setNarrationMode("auto");
       s.setNarrationSource("device");
       s.setAudioBibleStableId(null);
     }
@@ -574,7 +580,8 @@ export default function SettingsScreen() {
                 KJV, BSB and ASV are bundled for offline reading. Import an
                 authorized Bible JSON file to add another offline version;
                 Online chapters load over the internet and are not stored permanently.
-                Narration uses the selected device voice and language.
+                Automatic narration matches a YouVersion audio recording to
+                the selected Bible version, or uses the default device voice.
               </CardDescription>
             </CardContent>
           </Card>
@@ -587,6 +594,18 @@ export default function SettingsScreen() {
         title="Narration voice"
       >
         <ScrollView>
+          <Row
+            title="Automatic"
+            subtitle="Match the selected Bible version"
+            style={{ paddingHorizontal: 0 }}
+            right={
+              s.narrationMode === "auto" ? (
+                <Ionicons name="checkmark" size={20} color={t.accent} />
+              ) : null
+            }
+            onPress={() => s.setNarrationMode("auto")}
+          />
+
           <BText variant="caption" soft style={{ paddingVertical: space.sm }}>
             Device voices
           </BText>
@@ -601,12 +620,14 @@ export default function SettingsScreen() {
               }
               style={{ paddingHorizontal: 0 }}
               right={
+                s.narrationMode === "manual" &&
                 s.narrationSource !== "youversion" &&
                 option.id === s.voiceProfileId ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
               }
               onPress={() => {
+                s.setNarrationMode("manual");
                 s.setNarrationSource("device");
                 s.setVoiceProfileId(option.id);
                 s.setVoiceId(option.voice?.identifier || null);
@@ -638,12 +659,14 @@ export default function SettingsScreen() {
               }`}
               style={{ paddingHorizontal: 0 }}
               right={
+                s.narrationMode === "manual" &&
                 s.narrationSource === "youversion" &&
                 bible.stableId === s.audioBibleStableId ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
               }
               onPress={() => {
+                s.setNarrationMode("manual");
                 s.setNarrationSource("youversion");
                 s.setAudioBibleStableId(bible.stableId);
               }}

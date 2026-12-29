@@ -20,6 +20,7 @@ export const useSettings = create(
       voiceProfileId: 'girl-1',
       voiceId: null,
       voiceLanguage: null,
+      narrationMode: 'auto',
       narrationSource: 'device',
       audioBibleStableId: null,
       autoAdvance: true, // keep narrating into the next chapter
@@ -39,6 +40,7 @@ export const useSettings = create(
       setVoiceProfileId: (voiceProfileId) => set({ voiceProfileId }),
       setVoiceId: (voiceId) => set({ voiceId }),
       setVoiceLanguage: (voiceLanguage) => set({ voiceLanguage }),
+      setNarrationMode: (narrationMode) => set({ narrationMode }),
       setNarrationSource: (narrationSource) => set({ narrationSource }),
       setAudioBibleStableId: (audioBibleStableId) => set({ audioBibleStableId }),
       setAutoAdvance: (autoAdvance) => set({ autoAdvance }),
@@ -48,6 +50,31 @@ export const useSettings = create(
     {
       name: 'bible-settings-v1',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 2,
+      migrate: (persisted) => {
+        if (!persisted || typeof persisted !== 'object') return {};
+        return {
+          ...persisted,
+          readingReminder:
+            persisted.readingReminder &&
+            typeof persisted.readingReminder === 'object'
+              ? {
+                  enabled: false,
+                  hour: 8,
+                  minute: 0,
+                  ...persisted.readingReminder,
+                }
+              : { enabled: false, hour: 8, minute: 0 },
+          fontScale:
+            Number.isFinite(persisted.fontScale) ? persisted.fontScale : 1,
+          lineSpacing:
+            Number.isFinite(persisted.lineSpacing)
+              ? persisted.lineSpacing
+              : 1.62,
+          speechRate:
+            Number.isFinite(persisted.speechRate) ? persisted.speechRate : 0.95,
+        };
+      },
     }
   )
 );
