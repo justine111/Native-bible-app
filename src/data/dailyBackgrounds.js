@@ -16,12 +16,6 @@ export const DAILY_BACKGROUNDS = [
   require("../../assets/daily/day-13.jpg"),
   require("../../assets/daily/day-14.jpg"),
   require("../../assets/daily/day-15.jpg"),
-  require("../../assets/daily/day-16.jpg"),
-  require("../../assets/daily/day-17.jpg"),
-  require("../../assets/daily/day-18.jpg"),
-  require("../../assets/daily/day-19.jpg"),
-  require("../../assets/daily/day-20.jpg"),
-  require("../../assets/daily/day-21.jpg"),
 ];
 
 // Whole days since 1970 in the phone's local time, so everything changes at local midnight.

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, Share, View } from "react-native";
+import { Image, Pressable, ScrollView, Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import Ionicons from "../beui/Icon";
@@ -22,7 +22,6 @@ import { getDailyBackground, getLocalDayNumber } from "../data/dailyBackgrounds"
 import { getStory, getStoryVideoThumbnail } from "../data/stories";
 import { getStoryHeroImage } from "../data/heroImages";
 import { getVerseText } from "../db/queries";
-import { useDailyPhoto } from "../hooks/useDailyPhoto";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { getCatchUpReading } from "../services/readingPlan";
@@ -157,7 +156,6 @@ export default function TodayScreen({ navigation }) {
   const dayIndex = getLocalDayNumber() % DAILY_VERSES.length;
   const verseRef = DAILY_VERSES[dayIndex];
   const verseVersion = version;
-  const dailyPhoto = useDailyPhoto();
   const verseLoader = useVersionLoader(verseVersion);
   const [verseText, setVerseText] = useState("");
   const [copiedVerse, setCopiedVerse] = useState(false);
@@ -248,6 +246,11 @@ export default function TodayScreen({ navigation }) {
   const allowOnline = useSettings((state) => state.allowOnlineContent);
   const firstReading = plan && plan.readings.length ? plan.readings[0] : null;
   const planCategory = getCategory(firstReading ? firstReading.book : 43, t.mode);
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).toUpperCase();
 
   return (
     <Screen>
@@ -298,6 +301,40 @@ export default function TodayScreen({ navigation }) {
             <IconButton icon="search-outline" label="Search" onPress={() => navigation.navigate("Search")} />
             <IconButton icon="settings-outline" label="Settings" onPress={() => navigation.navigate("Settings")} />
           </View>
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+          }}
+        >
+          <View>
+            <BText
+              variant="caption"
+              soft
+              style={{
+                marginBottom: 2,
+                fontFamily: fonts.uiSemibold,
+                fontSize: 10,
+                letterSpacing: 1.1,
+                textTransform: "uppercase",
+              }}
+            >
+              A quiet moment
+            </BText>
+            <BText variant="display" style={{ fontFamily: fonts.scriptureBold }}>
+              Today
+            </BText>
+          </View>
+          <BText
+            variant="caption"
+            soft
+            style={{ paddingBottom: 5, fontFamily: fonts.uiSemibold, fontSize: 11 }}
+          >
+            {todayLabel}
+          </BText>
         </View>
 
         <Section
@@ -368,15 +405,14 @@ export default function TodayScreen({ navigation }) {
 
         <Section index={1} reduced={reduced}>
           <PhotoHero
-            source={dailyPhoto.source || getDailyBackground()}
-            fallbackSource={getDailyBackground()}
+            source={getDailyBackground()}
             style={{ height: 300 }}
           >
             <BText
               numberOfLines={7}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ color: "#FFFFFF", fontFamily: fonts.scriptureBold, fontSize: 26, lineHeight: 34, letterSpacing: -0.2 }}
+              style={{ color: "#FFFFFF", fontFamily: fonts.scriptureBold, fontSize: 26, lineHeight: 30, letterSpacing: -0.2 }}
             >
               {verseLoading
                 ? "Preparing today\u2019s verse\u2026"
@@ -438,18 +474,6 @@ export default function TodayScreen({ navigation }) {
               Verse of the day
             </BText>
           </View>
-          {dailyPhoto.credit ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Photo by ${dailyPhoto.credit.author}, on Unsplash. Opens the photo page.`}
-              onPress={() => Linking.openURL(dailyPhoto.credit.url)}
-              style={{ minHeight: 32, justifyContent: "center", paddingTop: space.xs }}
-            >
-              <BText variant="caption" soft numberOfLines={1}>
-                Photo: {dailyPhoto.credit.author} {"\u00B7"} Unsplash
-              </BText>
-            </Pressable>
-          ) : null}
         </Section>
 
         <Section index={2} reduced={reduced}>

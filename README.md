@@ -52,7 +52,8 @@ the keys for the providers you want to use:
 - `EXPO_PUBLIC_YOUVERSION_APP_KEY` is optional and is disabled in the example configuration.
 
 Online chapters load when read and are not stored permanently. Copyright notices come from
-the provider metadata or the provider's required attribution text.
+the provider metadata or the provider's required attribution text. After adding or changing
+an environment key, restart Expo so it is included in the app bundle.
 
 ## Story videos
 

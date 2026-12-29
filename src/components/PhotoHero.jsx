@@ -41,6 +41,8 @@ export default function PhotoHero({
         <Image
           source={sourceFailed && fallbackSource ? fallbackSource : source}
           resizeMode="cover"
+          resizeMethod="resize"
+          resizeMultiplier={3}
           onError={() => {
             if (fallbackSource) setSourceFailed(true);
           }}
