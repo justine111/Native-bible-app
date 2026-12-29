@@ -441,12 +441,12 @@ export default function TodayScreen({ navigation }) {
           {dailyPhoto.credit ? (
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`Photo by ${dailyPhoto.credit.author}, ${dailyPhoto.credit.license}, on Wikimedia Commons. Opens the photo page.`}
+              accessibilityLabel={`Photo by ${dailyPhoto.credit.author}, on Unsplash. Opens the photo page.`}
               onPress={() => Linking.openURL(dailyPhoto.credit.url)}
               style={{ minHeight: 32, justifyContent: "center", paddingTop: space.xs }}
             >
               <BText variant="caption" soft numberOfLines={1}>
-                Photo: {dailyPhoto.credit.author} {"\u00B7"} {dailyPhoto.credit.license} {"\u00B7"} Wikimedia Commons
+                Photo: {dailyPhoto.credit.author} {"\u00B7"} Unsplash
               </BText>
             </Pressable>
           ) : null}
