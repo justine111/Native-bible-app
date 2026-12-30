@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import Ionicons from "../beui/Icon";
-import { Image, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import {
   BottomTabBar,
   createBottomTabNavigator,
@@ -29,6 +29,7 @@ import {
 import { getDailyBackground } from "../data/dailyBackgrounds";
 import { useReducedMotionPreference } from "../hooks/use-reduced-motion";
 import { SPRING_PRESS } from "../styles/motion";
+import DailyBackgroundImage from "../components/DailyBackgroundImage";
 import BookPickerScreen from "../screens/BookPickerScreen";
 import CompareScreen from "../screens/CompareScreen";
 import ProjectorScreen from "../screens/ProjectorScreen";
@@ -130,9 +131,8 @@ function MiniPlayer({ onOpenBible }) {
             gap: space.md,
           }}
         >
-          <Image
+          <DailyBackgroundImage
             source={getDailyBackground()}
-            resizeMode="cover"
             style={{ width: 44, height: 44, borderRadius: 12 }}
           />
           <View style={{ flex: 1, minWidth: 0 }}>

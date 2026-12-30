@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { radius, useTheme } from "../beui";
+import DailyBackgroundImage from "./DailyBackgroundImage";
 
 export default function PhotoHero({
   source,
@@ -38,11 +39,8 @@ export default function PhotoHero({
       ]}
     >
       <View style={{ flex: 1 }}>
-        <Image
+        <DailyBackgroundImage
           source={sourceFailed && fallbackSource ? fallbackSource : source}
-          resizeMode="cover"
-          resizeMethod="resize"
-          resizeMultiplier={3}
           onError={() => {
             if (fallbackSource) setSourceFailed(true);
           }}
