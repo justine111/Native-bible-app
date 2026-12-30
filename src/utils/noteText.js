@@ -1,5 +1,4 @@
-// A note's body is plain text. Checklist items are stored as "- [ ] item" / "- [x] item"
-// lines at the end, so no database change is needed for them.
+// Rich-editor HTML is stored in the body; checklist items remain serialized text lines at the end.
 const TODO = /^- \[( |x|X)\] ?(.*)$/;
 
 export function parseNoteBody(body = '') {
@@ -13,6 +12,39 @@ export function parseNoteBody(body = '') {
       else text.push(line);
     });
   return { text: text.join('\n').replace(/\s+$/, ''), todos };
+}
+
+export function toEditorHtml(value = '') {
+  const input = String(value);
+  if (/<\/?[a-z][\s\S]*?>/i.test(input)) return input;
+  return escapeHtmlText(input)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>');
+}
+
+export function escapeHtmlText(text = '') {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function htmlToPlainText(value = '') {
+  return String(value)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|blockquote|h[1-6])\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function serializeNoteBody(text = '', todos = []) {
@@ -31,7 +63,7 @@ export function parseTags(value = '') {
 export const tagsToString = (tags) => parseTags(tags).join(',');
 
 export function noteSnippet(text = '', max = 150) {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = htmlToPlainText(text).replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max).trimEnd()}\u2026` : flat;
 }
 
@@ -52,5 +84,5 @@ function startOfDay(ts) {
 // Rough card height, used to balance the two columns of the notes grid.
 export function estimateNoteHeight(note) {
   const { text, todos } = parseNoteBody(note.body);
-  return 70 + Math.min(text.length, 150) / 2.4 + Math.min(todos.length, 3) * 24 + (note.book ? 32 : 0);
+  return 70 + Math.min(htmlToPlainText(text).length, 150) / 2.4 + Math.min(todos.length, 3) * 24 + (note.book ? 32 : 0);
 }

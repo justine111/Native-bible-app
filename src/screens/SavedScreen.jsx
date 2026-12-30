@@ -36,7 +36,7 @@ import {
 } from "../db/queries";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
-import { estimateNoteHeight, parseNoteBody, parseTags } from "../utils/noteText";
+import { estimateNoteHeight, htmlToPlainText, parseNoteBody, parseTags } from "../utils/noteText";
 
 // Two columns, each new note goes into the shorter one. The first few cards fade in one after another.
 function NotesGrid({ notes, onOpen, reduced }) {
@@ -130,7 +130,7 @@ export default function SavedScreen({ navigation, route }) {
         if (activeTag && !parseTags(n.tags).includes(activeTag)) return false;
         if (!q) return true;
         const { text, todos } = parseNoteBody(n.body);
-        return [n.title, text, todos.map((x) => x.text).join(" "), n.tags].join(" ").toLowerCase().includes(q);
+        return [n.title, htmlToPlainText(text), todos.map((x) => x.text).join(" "), n.tags].join(" ").toLowerCase().includes(q);
       }),
     [notes, q, activeTag]
   );
@@ -138,7 +138,7 @@ export default function SavedScreen({ navigation, route }) {
   const others = visibleNotes.filter((n) => !n.pinned);
 
   const visiblePrayers = useMemo(
-    () => prayers.filter((p) => !q || `${p.title} ${p.body}`.toLowerCase().includes(q)),
+    () => prayers.filter((p) => !q || `${p.title} ${htmlToPlainText(p.body)}`.toLowerCase().includes(q)),
     [prayers, q]
   );
   const activePrayers = visiblePrayers.filter((p) => !p.answered);

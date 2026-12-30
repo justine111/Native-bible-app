@@ -1,10 +1,10 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import Ionicons from '../beui/Icon';
 import { BText, HIGHLIGHTS, IconButton, fonts, radius, space, useTheme } from '../beui';
 import { formatRef } from '../data/books';
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer } from '../store/vigil';
-import { noteSnippet, parseNoteBody, parseTags, relativeDate } from '../utils/noteText';
+import { htmlToPlainText, noteSnippet, parseNoteBody, parseTags, relativeDate } from '../utils/noteText';
 
 function VerseLink({ book, chapter, verse }) {
   const t = useTheme();
@@ -22,6 +22,7 @@ function VerseLink({ book, chapter, verse }) {
 export function NoteCard({ note, onPress }) {
   const t = useTheme();
   const { text, todos } = parseNoteBody(note.body);
+  const plainText = htmlToPlainText(text);
   const tags = parseTags(note.tags);
   const swatch = HIGHLIGHTS.find((h) => h.id === note.color);
   const shown = todos.slice(0, 3);
@@ -44,14 +45,17 @@ export function NoteCard({ note, onPress }) {
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
         <BText variant="heading" numberOfLines={2} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
-          {note.title || (text ? noteSnippet(text, 40) : 'Untitled note')}
+          {note.title || (plainText ? noteSnippet(text, 40) : 'Untitled note')}
         </BText>
         {note.pinned ? <Ionicons name="pin" size={14} color={t.inkSoft} style={{ marginTop: 3 }} /> : null}
       </View>
-      {text && note.title ? (
+      {plainText && note.title ? (
         <BText variant="caption" numberOfLines={5} style={{ color: t.ink, lineHeight: 19, fontSize: 13.5, opacity: 0.85 }}>
           {noteSnippet(text, 160)}
         </BText>
+      ) : null}
+      {note.images?.[0]?.uri ? (
+        <Image source={{ uri: note.images[0].uri }} style={{ width: '100%', height: 96, borderRadius: radius.sm }} resizeMode="cover" />
       ) : null}
       {shown.length ? (
         <View style={{ gap: 6 }}>
@@ -149,10 +153,13 @@ export function PrayerCard({ prayer, onPress, onPray }) {
           />
         ) : null}
       </View>
-      {p.body ? (
+      {htmlToPlainText(p.body) ? (
         <BText variant="caption" numberOfLines={2} style={{ color: t.ink, lineHeight: 19, fontSize: 13.5, opacity: 0.85 }}>
-          {p.body}
+          {htmlToPlainText(p.body)}
         </BText>
+      ) : null}
+      {p.images?.[0]?.uri ? (
+        <Image source={{ uri: p.images[0].uri }} style={{ width: '100%', height: 110, borderRadius: radius.sm }} resizeMode="cover" />
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' }}>
         {p.verse ? <VerseLink book={p.verse.book} chapter={p.verse.chapter} verse={p.verse.verse} /> : null}

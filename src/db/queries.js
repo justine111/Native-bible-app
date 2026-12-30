@@ -41,6 +41,8 @@ export async function hydrateVerseText(tr, items) {
 }
 
 export async function searchVerses(tr, query, scope = 'all', limit = 150) {
+  if (isOnlineVersion(tr)) return [];
+  await ensureVersion(tr);
   const db = await getDb();
   const like = `%${query.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
   const range = scope === 'OT' ? 'AND book <= 39' : scope === 'NT' ? 'AND book > 39' : '';
@@ -131,30 +133,45 @@ export async function getChapterNoteVerses(book, chapter) {
 
 export async function listNotes() {
   const db = await getDb();
-  return db.getAllAsync('SELECT * FROM notes ORDER BY pinned DESC, updated_at DESC');
+  const rows = await db.getAllAsync('SELECT * FROM notes ORDER BY pinned DESC, updated_at DESC');
+  return rows.map((row) => ({ ...row, images: parseNoteImages(row.images) }));
 }
 
 export async function getNote(id) {
   const db = await getDb();
-  return db.getFirstAsync('SELECT * FROM notes WHERE id = ?', [id]);
+  const row = await db.getFirstAsync('SELECT * FROM notes WHERE id = ?', [id]);
+  return row ? { ...row, images: parseNoteImages(row.images) } : null;
 }
 
 // tags: comma separated string, pinned: 0 | 1, color: a highlight color id or ''.
-export async function saveNote({ id, title, body, book, chapter, verse, tags, pinned, color }) {
+export async function saveNote({ id, title, body, book, chapter, verse, tags, pinned, color, images, speaker }) {
   const db = await getDb();
   const now = Date.now();
+  const serializedImages = JSON.stringify(Array.isArray(images) ? images : []);
   if (id) {
     await db.runAsync(
-      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, tags = ?, pinned = ?, color = ?, updated_at = ? WHERE id = ?',
-      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', now, id]
+      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, tags = ?, pinned = ?, color = ?, images = ?, speaker = ?, updated_at = ? WHERE id = ?',
+      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, id]
     );
     return id;
   }
   const res = await db.runAsync(
-    'INSERT INTO notes (title, body, book, chapter, verse, tags, pinned, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', now, now]
+    'INSERT INTO notes (title, body, book, chapter, verse, tags, pinned, color, images, speaker, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, now]
   );
   return res.lastInsertRowId;
+}
+
+function parseNoteImages(value) {
+  if (Array.isArray(value)) return value;
+  if (value == null || value === '') return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) throw new Error('Stored note images must be an array.');
+    return parsed;
+  } catch (error) {
+    throw new Error(`Could not read note image attachments: ${error.message || error}`);
+  }
 }
 
 export async function deleteNote(id) {

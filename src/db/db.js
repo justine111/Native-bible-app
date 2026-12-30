@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS notes (
   book INTEGER,
   chapter INTEGER,
   verse INTEGER,
+  images TEXT NOT NULL DEFAULT '[]',
+  speaker TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -120,6 +122,12 @@ export function getDb() {
       }
       if (!noteColumns.some((column) => column.name === 'color')) {
         await db.execAsync("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT ''");
+      }
+      if (!noteColumns.some((column) => column.name === 'images')) {
+        await db.execAsync("ALTER TABLE notes ADD COLUMN images TEXT NOT NULL DEFAULT '[]'");
+      }
+      if (!noteColumns.some((column) => column.name === 'speaker')) {
+        await db.execAsync("ALTER TABLE notes ADD COLUMN speaker TEXT NOT NULL DEFAULT ''");
       }
       return db;
     })();

@@ -18,12 +18,22 @@ import {
 import { formatRef } from "../data/books";
 import { deleteNote, getNote, getVerseText, saveNote } from "../db/queries";
 import { useSettings } from "../store/settings";
-import { parseNoteBody, parseTags, serializeNoteBody, tagsToString } from "../utils/noteText";
+import {
+  escapeHtmlText,
+  htmlToPlainText,
+  parseNoteBody,
+  parseTags,
+  serializeNoteBody,
+  tagsToString,
+  toEditorHtml,
+} from "../utils/noteText";
 import { parseReference } from "../utils/reference";
+import RichEditorBox from "../components/RichEditorBox";
+import VerseHelperSheet from "../components/VerseHelperSheet";
+import { deleteJournalImages, pickJournalImage, removedJournalImages } from "../services/journalImages";
 
 const NOTE_COLORS = ["gold", "sage", "rose", "sky", "lavender", "mint"];
 
-// params: { id } to edit, or { book, chapter, verse } to start a note about a verse.
 export default function NoteEditorScreen({ navigation, route }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,7 +44,10 @@ export default function NoteEditorScreen({ navigation, route }) {
 
   const [title, setTitle] = useState(params.title || "");
   const [text, setText] = useState("");
+  const [editorResetKey, setEditorResetKey] = useState(0);
   const [todos, setTodos] = useState([]);
+  const [images, setImages] = useState([]);
+  const [speaker, setSpeaker] = useState("");
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
   const [color, setColor] = useState("");
@@ -46,14 +59,16 @@ export default function NoteEditorScreen({ navigation, route }) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const [focusTodo, setFocusTodo] = useState(null);
   const [linkSheet, setLinkSheet] = useState(false);
+  const [verseHelperOpen, setVerseHelperOpen] = useState(false);
+  const [verseHelperTarget, setVerseHelperTarget] = useState("link"); // "link" | "insert"
   const [refInput, setRefInput] = useState("");
   const [refError, setRefError] = useState("");
   const tagRef = useRef(null);
   const closing = useRef(false);
+  const savedImages = useRef([]);
 
-  // The latest values, for the save that runs when the screen is left.
   const latest = useRef({});
-  latest.current = { id, title, text, todos, tags, tagInput, color, pinned, ref };
+  latest.current = { id, title, text, todos, images, speaker, tags, tagInput, color, pinned, ref };
 
   useEffect(() => {
     if (!id) return undefined;
@@ -62,8 +77,13 @@ export default function NoteEditorScreen({ navigation, route }) {
       if (!alive || !note) return;
       const parsed = parseNoteBody(note.body);
       setTitle(note.title);
-      setText(parsed.text);
+      setText(toEditorHtml(parsed.text));
+      setEditorResetKey((key) => key + 1);
       setTodos(parsed.todos);
+      const noteImages = Array.isArray(note.images) ? note.images : [];
+      setImages(noteImages);
+      savedImages.current = noteImages;
+      setSpeaker(note.speaker || "");
       setTags(parseTags(note.tags));
       setColor(note.color || "");
       setPinned(!!note.pinned);
@@ -93,11 +113,13 @@ export default function NoteEditorScreen({ navigation, route }) {
     const s = latest.current;
     const allTags = tagsToString([...s.tags, s.tagInput]);
     const body = serializeNoteBody(s.text, s.todos);
-    if (!s.title.trim() && !body && !s.ref) return;
+    if (!s.title.trim() && !htmlToPlainText(body) && !s.images.length && !s.ref && !s.speaker.trim()) return;
     await saveNote({
       id: s.id,
       title: s.title.trim(),
       body,
+      images: s.images,
+      speaker: s.speaker.trim(),
       book: s.ref ? s.ref.book : null,
       chapter: s.ref ? s.ref.chapter : null,
       verse: s.ref ? s.ref.verse : null,
@@ -105,9 +127,14 @@ export default function NoteEditorScreen({ navigation, route }) {
       pinned: s.pinned,
       color: s.color,
     });
+    try {
+      await deleteJournalImages(removedJournalImages(savedImages.current, s.images));
+    } catch (error) {
+      Alert.alert("Note saved", `Some removed images could not be deleted: ${error.message || error}`);
+    }
+    savedImages.current = s.images;
   }, []);
 
-  // Leaving the screen by any route (Done, back arrow, system back) saves the note first.
   useEffect(
     () =>
       navigation.addListener("beforeRemove", (event) => {
@@ -139,8 +166,28 @@ export default function NoteEditorScreen({ navigation, route }) {
   };
   const removeTodo = (index) => setTodos((list) => list.filter((_, i) => i !== index));
 
-  const addBullet = () =>
-    setText((value) => `${value}${value && !value.endsWith("\n") ? "\n" : ""}\u2022 `);
+  const handleAddImage = async () => {
+    try {
+      const img = await pickJournalImage();
+      if (img) setImages((list) => [...list, img]);
+    } catch (error) {
+      Alert.alert("Could not add image", String(error.message || error));
+    }
+  };
+
+  const handleRemoveImage = (index) => setImages((list) => list.filter((_, i) => i !== index));
+
+  const handleSelectVerseHelper = (item) => {
+    if (verseHelperTarget === "insert") {
+      const reference = escapeHtmlText(formatRef(item.book, item.chapter, item.verse));
+      const quote = `<blockquote><p><strong>${reference}</strong>${item.text ? ` — ${escapeHtmlText(item.text)}` : ""}</p></blockquote>`;
+      setText((prev) => `${toEditorHtml(prev)}${prev ? "<br>" : ""}${quote}`);
+      setEditorResetKey((key) => key + 1);
+    } else {
+      setRef({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+      if (item.text) setRefText(item.text);
+    }
+  };
 
   const linkVerse = () => {
     const parsed = parseReference(refInput);
@@ -162,8 +209,17 @@ export default function NoteEditorScreen({ navigation, route }) {
         style: "destructive",
         onPress: async () => {
           closing.current = true;
-          await deleteNote(id);
-          navigation.goBack();
+          try {
+            await deleteNote(id);
+            try {
+              await deleteJournalImages([...savedImages.current, ...images]);
+            } catch (error) {
+              Alert.alert("Note deleted", `Attached files could not be removed: ${error.message || error}`);
+            }
+            navigation.goBack();
+          } catch (error) {
+            Alert.alert("Could not delete note", String(error.message || error));
+          }
         },
       },
     ]);
@@ -204,6 +260,24 @@ export default function NoteEditorScreen({ navigation, route }) {
             accessibilityLabel="Note title"
             multiline
             style={{ color: t.ink, fontFamily: fonts.heading, fontSize: 30, lineHeight: 38, paddingVertical: 0 }}
+          />
+
+          <TextInput
+            value={speaker}
+            onChangeText={setSpeaker}
+            placeholder="Speaker / study source (optional)"
+            placeholderTextColor={t.inkSoft}
+            style={{
+              color: t.inkSoft,
+              fontFamily: fonts.ui,
+              fontSize: 13,
+              paddingVertical: 6,
+              paddingHorizontal: 10,
+              borderRadius: radius.sm,
+              backgroundColor: t.surface,
+              borderWidth: 1,
+              borderColor: t.line,
+            }}
           />
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
@@ -287,32 +361,40 @@ export default function NoteEditorScreen({ navigation, route }) {
                 gap: 6,
               }}
             >
-              <BText
-                numberOfLines={4}
-                style={{ fontFamily: fonts.scripture, fontSize: 15, lineHeight: 23, color: t.ink }}
-              >
+              <BText numberOfLines={4} style={{ fontFamily: fonts.scripture, fontSize: 15, lineHeight: 23, color: t.ink }}>
                 {refText || "Loading verse\u2026"}
               </BText>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <BText variant="label" color={t.accent} style={{ flex: 1 }}>
                   {formatRef(ref.book, ref.chapter, ref.verse)}
                 </BText>
-                <Button small variant="ghost" label="Change" onPress={() => setLinkSheet(true)} />
+                <Button
+                  small
+                  variant="ghost"
+                  label="Change"
+                  onPress={() => {
+                    setVerseHelperTarget("link");
+                    setVerseHelperOpen(true);
+                  }}
+                />
                 <IconButton icon="close" label="Remove linked verse" size={18} onPress={() => setRef(null)} />
               </View>
             </View>
           ) : null}
 
-          <TextInput
+          <RichEditorBox
             value={text}
+            resetKey={editorResetKey}
             onChangeText={setText}
+            images={images}
+            onAddImage={handleAddImage}
+            onRemoveImage={handleRemoveImage}
+            onOpenVerseHelper={() => {
+              setVerseHelperTarget("insert");
+              setVerseHelperOpen(true);
+            }}
             placeholder="Start writing…"
-            placeholderTextColor={t.inkSoft}
-            accessibilityLabel="Note text"
-            multiline
-            textAlignVertical="top"
-            scrollEnabled={false}
-            style={{ color: t.ink, fontFamily: fonts.ui, fontSize: 16, lineHeight: 26, minHeight: 140, paddingVertical: 0 }}
+            minHeight={150}
           />
 
           {todos.length ? (
@@ -387,11 +469,26 @@ export default function NoteEditorScreen({ navigation, route }) {
             label="Add checklist"
             onPress={() => (todos.length ? addTodo(todos.length) : addTodo(0))}
           />
-          <ToolbarButton icon="list" label="Add bullet" onPress={addBullet} />
-          <ToolbarButton icon="book-outline" label="Link a verse" active={!!ref} onPress={() => setLinkSheet(true)} />
+          <ToolbarButton icon="image-outline" label="Add image" onPress={handleAddImage} />
+          <ToolbarButton
+            icon="book-outline"
+            label="Link a verse"
+            active={!!ref}
+            onPress={() => {
+              setVerseHelperTarget("link");
+              setVerseHelperOpen(true);
+            }}
+          />
           <ToolbarButton icon="pricetag-outline" label="Add tag" onPress={() => tagRef.current && tagRef.current.focus()} />
         </View>
       </KeyboardAvoidingView>
+
+      <VerseHelperSheet
+        visible={verseHelperOpen}
+        version={textVersion}
+        onClose={() => setVerseHelperOpen(false)}
+        onSelectVerse={handleSelectVerseHelper}
+      />
 
       <Sheet visible={linkSheet} onClose={() => setLinkSheet(false)} title="Link a verse">
         <Field

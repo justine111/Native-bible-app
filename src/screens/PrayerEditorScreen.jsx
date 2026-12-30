@@ -13,6 +13,10 @@ import {
 import { useSettings } from "../store/settings";
 import { PRAYER_CATEGORIES, localDateKey, normalizePrayer, useVigilStore } from "../store/vigil";
 import { parseReference } from "../utils/reference";
+import { deleteJournalImages, pickJournalImage, removedJournalImages } from "../services/journalImages";
+import { escapeHtmlText, htmlToPlainText, toEditorHtml } from "../utils/noteText";
+import RichEditorBox from "../components/RichEditorBox";
+import VerseHelperSheet from "../components/VerseHelperSheet";
 
 const PRESETS = [
   ["Morning", 7, 0],
@@ -42,7 +46,6 @@ function Row({ children, style }) {
   );
 }
 
-// params: { id } to edit, or { book, chapter, verse } to start a prayer about a verse.
 export default function PrayerEditorScreen({ navigation, route }) {
   const t = useTheme();
   const params = route.params || {};
@@ -54,8 +57,8 @@ export default function PrayerEditorScreen({ navigation, route }) {
   const markPrayed = useVigilStore((s) => s.markPrayed);
   const deletePrayer = useVigilStore((s) => s.deletePrayer);
 
-  const initial = useRef(
-    normalizePrayer(
+  const initial = useRef({
+    ...normalizePrayer(
       stored || {
         id,
         category: params.category || "request",
@@ -64,26 +67,43 @@ export default function PrayerEditorScreen({ navigation, route }) {
         answered: false,
         verse: params.book ? { book: params.book, chapter: params.chapter, verse: params.verse || 1 } : null,
       }
-    )
-  ).current;
+    ),
+    images: stored?.images || [],
+    intercessors: stored?.intercessors || [],
+    testimony: stored?.testimony || "",
+  }).current;
+
   const [category, setCategory] = useState(initial.category);
   const [title, setTitle] = useState(initial.title);
-  const [body, setBody] = useState(initial.body);
+  const initialBody = toEditorHtml(initial.body);
+  const [body, setBody] = useState(initialBody);
+  const [editorResetKey, setEditorResetKey] = useState(0);
+  const [images, setImages] = useState(initial.images);
+  const [intercessors, setIntercessors] = useState(initial.intercessors);
+  const [personInput, setPersonInput] = useState("");
+  const [testimony, setTestimony] = useState(initial.testimony);
   const [verse, setVerse] = useState(initial.verse);
   const [verseText, setVerseText] = useState("");
   const [answered, setAnswered] = useState(initial.answered);
   const [reminder, setReminder] = useState(initial.reminder);
   const [linkSheet, setLinkSheet] = useState(false);
+  const [verseHelperOpen, setVerseHelperOpen] = useState(false);
+  const [verseHelperTarget, setVerseHelperTarget] = useState("link");
   const [refInput, setRefInput] = useState("");
   const [refError, setRefError] = useState("");
   const [saving, setSaving] = useState(false);
   const leaving = useRef(false);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
 
   const dirty =
     category !== initial.category ||
     title !== initial.title ||
-    body !== initial.body ||
+    body !== initialBody ||
+    testimony !== initial.testimony ||
     answered !== initial.answered ||
+    JSON.stringify(images) !== JSON.stringify(initial.images) ||
+    JSON.stringify(intercessors) !== JSON.stringify(initial.intercessors) ||
     JSON.stringify(verse) !== JSON.stringify(initial.verse) ||
     reminder.enabled !== initial.reminder.enabled ||
     reminder.hour !== initial.reminder.hour ||
@@ -115,9 +135,14 @@ export default function PrayerEditorScreen({ navigation, route }) {
           {
             text: "Discard",
             style: "destructive",
-            onPress: () => {
-              leaving.current = true;
-              navigation.dispatch(event.data.action);
+            onPress: async () => {
+              try {
+                await deleteJournalImages(removedJournalImages(imagesRef.current, initial.images));
+                leaving.current = true;
+                navigation.dispatch(event.data.action);
+              } catch (error) {
+                Alert.alert("Could not remove unsaved images", String(error.message || error));
+              }
             },
           },
         ]);
@@ -125,7 +150,35 @@ export default function PrayerEditorScreen({ navigation, route }) {
     [navigation]
   );
 
-  const canSave = title.trim().length > 0 || body.trim().length > 0;
+  const canSave = title.trim().length > 0 || htmlToPlainText(body).length > 0 || images.length > 0;
+
+  const handleAddImage = async () => {
+    try {
+      const image = await pickJournalImage();
+      if (image) setImages((list) => [...list, image]);
+    } catch (error) {
+      Alert.alert("Could not add image", String(error.message || error));
+    }
+  };
+
+  const addPerson = () => {
+    const clean = personInput.trim();
+    if (!clean) return;
+    setIntercessors((list) => (list.includes(clean) ? list : [...list, clean]));
+    setPersonInput("");
+  };
+
+  const handleSelectVerseHelper = (item) => {
+    if (verseHelperTarget === "insert") {
+      const reference = escapeHtmlText(formatRef(item.book, item.chapter, item.verse));
+      const quote = `<blockquote><p><strong>${reference}</strong>${item.text ? ` — ${escapeHtmlText(item.text)}` : ""}</p></blockquote>`;
+      setBody((prev) => `${toEditorHtml(prev)}${prev ? "<br>" : ""}${quote}`);
+      setEditorResetKey((key) => key + 1);
+    } else {
+      setVerse({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+      if (item.text) setVerseText(item.text);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -151,10 +204,18 @@ export default function PrayerEditorScreen({ navigation, route }) {
         category,
         title,
         body,
+        images,
+        intercessors,
+        testimony: testimony.trim(),
         verse,
         answered,
         reminder: { enabled, hour: reminder.hour, minute: reminder.minute, notificationId },
       });
+      try {
+        await deleteJournalImages(removedJournalImages(initial.images, images));
+      } catch (error) {
+        Alert.alert("Prayer saved", `Some removed images could not be deleted: ${error.message || error}`);
+      }
       leaving.current = true;
       navigation.goBack();
     } catch (error) {
@@ -171,10 +232,19 @@ export default function PrayerEditorScreen({ navigation, route }) {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
-          await cancelPrayerReminder(initial.reminder.notificationId);
-          deletePrayer(id);
-          leaving.current = true;
-          navigation.goBack();
+          try {
+            await cancelPrayerReminder(initial.reminder.notificationId);
+            deletePrayer(id);
+            try {
+              await deleteJournalImages([...initial.images, ...images]);
+            } catch (error) {
+              Alert.alert("Prayer deleted", `Attached files could not be removed: ${error.message || error}`);
+            }
+            leaving.current = true;
+            navigation.goBack();
+          } catch (error) {
+            Alert.alert("Could not delete prayer", String(error.message || error));
+          }
         },
       },
     ]);
@@ -262,17 +332,54 @@ export default function PrayerEditorScreen({ navigation, route }) {
           />
 
           <Row>
-            <TextInput
+            <RichEditorBox
               value={body}
+              resetKey={editorResetKey}
               onChangeText={setBody}
+              images={images}
+              onAddImage={handleAddImage}
+              onRemoveImage={(idx) => setImages((list) => list.filter((_, i) => i !== idx))}
+              onOpenVerseHelper={() => {
+                setVerseHelperTarget("insert");
+                setVerseHelperOpen(true);
+              }}
               placeholder="Write your prayer…"
-              placeholderTextColor={t.inkSoft}
-              accessibilityLabel="Prayer text"
-              multiline
-              textAlignVertical="top"
-              scrollEnabled={false}
-              style={{ color: t.ink, fontFamily: fonts.ui, fontSize: 16, lineHeight: 26, minHeight: 130, paddingVertical: 0 }}
+              minHeight={130}
             />
+          </Row>
+
+          <Row>
+            <BText variant="heading">Praying for / with</BText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+              {intercessors.map((person) => (
+                <Pressable
+                  key={person}
+                  onPress={() => setIntercessors((list) => list.filter((p) => p !== person))}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    height: 30,
+                    paddingHorizontal: 12,
+                    borderRadius: radius.pill,
+                    backgroundColor: t.accentSoft,
+                  }}
+                >
+                  <BText variant="caption" color={t.accent}>{person}</BText>
+                  <Ionicons name="close" size={14} color={t.accent} />
+                </Pressable>
+              ))}
+            </View>
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <Field
+                placeholder="Add name..."
+                value={personInput}
+                onChangeText={setPersonInput}
+                onSubmitEditing={addPerson}
+                style={{ flex: 1 }}
+              />
+              <Button small variant="soft" label="Add" onPress={addPerson} />
+            </View>
           </Row>
 
           {verse ? (
@@ -293,12 +400,28 @@ export default function PrayerEditorScreen({ navigation, route }) {
                 <BText variant="label" color={t.accent} style={{ flex: 1 }}>
                   {formatRef(verse.book, verse.chapter, verse.verse)}
                 </BText>
-                <Button small variant="ghost" label="Change" onPress={() => setLinkSheet(true)} />
+                <Button
+                  small
+                  variant="ghost"
+                  label="Change"
+                  onPress={() => {
+                    setVerseHelperTarget("link");
+                    setVerseHelperOpen(true);
+                  }}
+                />
                 <IconButton icon="close" label="Remove linked verse" size={18} onPress={() => setVerse(null)} />
               </View>
             </View>
           ) : (
-            <Button variant="soft" icon="book-outline" label="Link a verse" onPress={() => setLinkSheet(true)} />
+            <Button
+              variant="soft"
+              icon="book-outline"
+              label="Link or search a verse"
+              onPress={() => {
+                setVerseHelperTarget("link");
+                setVerseHelperOpen(true);
+              }}
+            />
           )}
 
           <Row>
@@ -358,7 +481,11 @@ export default function PrayerEditorScreen({ navigation, route }) {
 
           <Row>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <Ionicons name={answered ? "checkmark-circle" : "checkmark-circle-outline"} size={22} color={answered ? answeredColor : t.inkSoft} />
+              <Ionicons
+                name={answered ? "checkmark-circle" : "checkmark-circle-outline"}
+                size={22}
+                color={answered ? answeredColor : t.inkSoft}
+              />
               <View style={{ flex: 1 }}>
                 <BText variant="heading">Answered</BText>
                 <BText variant="caption" soft>
@@ -372,6 +499,14 @@ export default function PrayerEditorScreen({ navigation, route }) {
                 accessibilityLabel="Prayer answered"
               />
             </View>
+            {answered ? (
+              <Field
+                placeholder="How did God answer? (testimony)"
+                value={testimony}
+                onChangeText={setTestimony}
+                multiline
+              />
+            ) : null}
           </Row>
 
           {id ? (
@@ -426,6 +561,13 @@ export default function PrayerEditorScreen({ navigation, route }) {
           {id ? <Button variant="ghost" icon="trash-outline" label="Delete prayer" onPress={remove} /> : null}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <VerseHelperSheet
+        visible={verseHelperOpen}
+        version={textVersion}
+        onClose={() => setVerseHelperOpen(false)}
+        onSelectVerse={handleSelectVerseHelper}
+      />
 
       <Sheet visible={linkSheet} onClose={() => setLinkSheet(false)} title="Link a verse">
         <Field

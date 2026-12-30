@@ -30,6 +30,13 @@
       "expo-video",
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": false,
+          "photosPermission": "Allow Versea to access your photos so you can attach images to notes and prayers."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/img/versea.jpg",

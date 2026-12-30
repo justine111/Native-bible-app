@@ -47,6 +47,8 @@ const MIGRATIONS = [
           book INTEGER,
           chapter INTEGER,
           verse INTEGER,
+          images TEXT NOT NULL DEFAULT '[]',
+          speaker TEXT NOT NULL DEFAULT '',
           tags TEXT NOT NULL DEFAULT '',
           pinned INTEGER NOT NULL DEFAULT 0,
           color TEXT NOT NULL DEFAULT '',
@@ -136,6 +138,16 @@ const MIGRATIONS = [
         CREATE INDEX IF NOT EXISTS idx_bookmarks_created
           ON bookmarks (created_at DESC);
       `);
+    },
+  },
+  {
+    version: 4,
+    name: 'add-note-images-and-speaker',
+    async up(db) {
+      await ensureColumns(db, 'notes', [
+        ["images", "TEXT NOT NULL DEFAULT '[]'"],
+        ["speaker", "TEXT NOT NULL DEFAULT ''"],
+      ]);
     },
   },
 ];
