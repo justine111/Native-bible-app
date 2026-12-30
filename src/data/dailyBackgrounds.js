@@ -13,7 +13,7 @@ export const DAILY_BACKGROUNDS = [
   require("../../assets/daily/day-10.jpg"),
   require("../../assets/daily/day-11.jpg"),
   require("../../assets/daily/day-12.jpg"),
-  require("../../assets/daily/day-13.jpg"),
+  require("../../assets/daily/day-13-focused.jpg"),
   require("../../assets/daily/day-14.jpg"),
   require("../../assets/daily/day-15.jpg"),
 ];
