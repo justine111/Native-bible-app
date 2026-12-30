@@ -5,7 +5,7 @@ import { BText, Button, Field, Sheet, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
 import { getVerseText, searchVerses } from "../db/queries";
 import { parseReference } from "../utils/reference";
-import { isOnlineVersion } from "../services/onlineBible";
+import { hasOfflineDownload, isOnlineVersion } from "../services/onlineBible";
 
 export default function VerseHelperSheet({ visible, version, onClose, onSelectVerse }) {
   const t = useTheme();
@@ -18,12 +18,6 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
   useEffect(() => {
     if (!visible || mode !== "search") return undefined;
     const trimmed = query.trim();
-    if (isOnlineVersion(version)) {
-      setResults([]);
-      setLoading(false);
-      setError("Keyword search is unavailable for this online version. Use Reference mode instead.");
-      return undefined;
-    }
     if (trimmed.length < 2) {
       setResults([]);
       setLoading(false);
@@ -33,18 +27,29 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
     setResults([]);
     setError("");
     setLoading(true);
-    const timer = setTimeout(() => {
-      searchVerses(version, trimmed, "all", 20)
-        .then((rows) => {
-          if (!alive) return;
+    const timer = setTimeout(async () => {
+      try {
+        const canSearch = !isOnlineVersion(version) || await hasOfflineDownload(version);
+        if (!canSearch) {
+          if (alive) {
+            setResults([]);
+            setLoading(false);
+            setError("Keyword search needs this version downloaded for offline use. Use Reference mode instead.");
+          }
+          return;
+        }
+        const rows = await searchVerses(version, trimmed, "all", 20);
+        if (alive) {
           setResults(rows || []);
           setLoading(false);
-        })
-        .catch(() => {
-          if (!alive) return;
-          setError("Could not search verses. Please try again.");
+        }
+      } catch {
+        if (alive) {
+          setResults([]);
           setLoading(false);
-        });
+          setError("Could not search verses. Please try again.");
+        }
+      }
     }, 180);
     return () => {
       alive = false;

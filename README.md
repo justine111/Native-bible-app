@@ -51,9 +51,14 @@ the keys for the providers you want to use:
 - `EXPO_PUBLIC_CROSSWAY_APP_KEY` provides ESV through Crossway.
 - `EXPO_PUBLIC_YOUVERSION_APP_KEY` is optional and is disabled in the example configuration.
 
-Online chapters load when read and are not stored permanently. Copyright notices come from
-the provider metadata or the provider's required attribution text. After adding or changing
-an environment key, restart Expo so it is included in the app bundle.
+Online chapters load when read by default. From Settings > Bible version, a configured
+online version can be downloaded to this device for offline reading, searching, comparison,
+and study. Downloads are saved in the local SQLite database, not bundled in the app or
+shared with other users. Copyright notices are retained from provider metadata or the
+provider's required attribution text. Confirm that your provider agreement permits offline
+storage. API.Bible requires cached content to be refreshed at least every 30 days; the app
+marks those downloads expired after that period and requires an online refresh. After adding
+or changing an environment key, restart Expo so it is included in the app bundle.
 
 ## Story videos
 

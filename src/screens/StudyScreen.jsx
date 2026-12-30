@@ -31,6 +31,7 @@ import {
 } from '../db/queries';
 import { getCatchUpReading } from '../services/readingPlan';
 import { isOnlineVersion } from '../services/onlineBible';
+import { useVersions } from '../hooks/useVersions';
 import { useSettings } from '../store/settings';
 
 const PLAN_DURATIONS = [90, 180, 365];
@@ -63,7 +64,9 @@ function verseHint(text, reveal) {
 export default function StudyScreen({ navigation, route }) {
   const t = useTheme();
   const version = useSettings((state) => state.version);
-  const onlineVersion = isOnlineVersion(version);
+  const { versions } = useVersions();
+  const onlineVersion = isOnlineVersion(version) &&
+    !versions.find((item) => item.id === version)?.offlineAvailable;
   const [tab, setTab] = useState('memory');
   const [due, setDue] = useState([]);
   const [memorized, setMemorized] = useState([]);

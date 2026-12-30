@@ -20,6 +20,7 @@ import {
 import { formatRef } from '../data/books';
 import { searchVerses } from '../db/queries';
 import { useVersionLoader } from '../hooks/useVersionLoader';
+import { useVersions } from '../hooks/useVersions';
 import { isOnlineVersion } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 import { parseReference } from '../utils/reference';
@@ -48,12 +49,14 @@ function Highlighted({ text, query }) {
 export default function SearchScreen({ navigation, route }) {
   const selectedVersion = useSettings((s) => s.version);
   const version = route.params?.version || selectedVersion;
+  const { versions } = useVersions();
   const loader = useVersionLoader(version);
   const [query, setQuery] = useState(route.params?.query || '');
   const [scope, setScope] = useState('all');
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
-  const onlineVersion = isOnlineVersion(version);
+  const onlineVersion = isOnlineVersion(version) &&
+    !versions.find((item) => item.id === version)?.offlineAvailable;
 
   const jump = parseReference(query);
   const trimmed = query.trim();

@@ -1,6 +1,6 @@
 import { getDb } from './db';
 import { ensureVersion } from './seed';
-import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
+import { getOnlineChapter, hasOfflineDownload, isOnlineVersion } from '../services/onlineBible';
 
 export async function getChapterVerses(tr, book, chapter) {
   const db = await getDb();
@@ -41,7 +41,7 @@ export async function hydrateVerseText(tr, items) {
 }
 
 export async function searchVerses(tr, query, scope = 'all', limit = 150) {
-  if (isOnlineVersion(tr)) return [];
+  if (isOnlineVersion(tr) && !(await hasOfflineDownload(tr))) return [];
   await ensureVersion(tr);
   const db = await getDb();
   const like = `%${query.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;

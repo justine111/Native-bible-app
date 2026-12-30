@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import { getDb } from './db';
 import { VERSIONS } from '../data/versions';
 import { BOOKS } from '../data/books';
+import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -14,7 +15,7 @@ export async function loadedVersionIds() {
 
 export async function listTranslations() {
   const db = await getDb();
-  return db.getAllAsync('SELECT id, abbr, name, language, attribution, source FROM translations ORDER BY source, abbr');
+  return db.getAllAsync('SELECT id, abbr, name, language, attribution, source, loaded_at FROM translations ORDER BY source, abbr');
 }
 
 // books: 66 books -> chapters -> verse strings. Empty strings are verses that
@@ -236,6 +237,71 @@ export async function removeTranslation(id) {
     await db.runAsync('DELETE FROM verses WHERE tr = ?', [id]);
     await db.runAsync('DELETE FROM translations WHERE id = ?', [id]);
   });
+}
+
+export async function downloadOnlineVersion(version, onProgress) {
+  if (!version || !isOnlineVersion(version.id) || !version.abbr || !version.name) {
+    throw new Error('Invalid online Bible version.');
+  }
+  const db = await getDb();
+  const stagingId = `${version.id}#download`;
+  const totalChapters = BOOKS.reduce((total, book) => total + book.chapters, 0);
+  let completedChapters = 0;
+  let attribution = '';
+
+  await db.runAsync('DELETE FROM verses WHERE tr = ?', [stagingId]);
+  const statement = await db.prepareAsync(
+    'INSERT INTO verses (tr, book, chapter, verse, text) VALUES (?, ?, ?, ?, ?)'
+  );
+  try {
+    for (const book of BOOKS) {
+      for (let chapter = 1; chapter <= book.chapters; chapter += 1) {
+        const result = await getOnlineChapter(version.id, book.id, chapter, { forceRemote: true });
+        if (!Array.isArray(result.verses) || !result.verses.length) {
+          throw new Error(`The provider returned no verses for ${book.name} ${chapter}.`);
+        }
+        if (!attribution) attribution = result.attribution || '';
+        for (const verse of result.verses) {
+          if (!Number.isInteger(verse.verse) || typeof verse.text !== 'string') {
+            throw new Error(`The provider returned invalid verse data for ${book.name} ${chapter}.`);
+          }
+          await statement.executeAsync([
+            stagingId,
+            book.id,
+            chapter,
+            verse.verse,
+            verse.text,
+          ]);
+        }
+        completedChapters += 1;
+        if (onProgress) onProgress(completedChapters / totalChapters);
+        await tick();
+      }
+    }
+    if (!attribution) throw new Error('The provider did not return a copyright attribution.');
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM verses WHERE tr = ?', [version.id]);
+      await db.runAsync('DELETE FROM translations WHERE id = ?', [version.id]);
+      await db.runAsync('UPDATE verses SET tr = ? WHERE tr = ?', [version.id, stagingId]);
+      await db.runAsync(
+        'INSERT INTO translations (id, abbr, name, language, attribution, source, loaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          version.id,
+          version.abbr,
+          version.name,
+          version.language || 'en',
+          attribution,
+          'downloaded',
+          Date.now(),
+        ]
+      );
+    });
+  } catch (error) {
+    await db.runAsync('DELETE FROM verses WHERE tr = ?', [stagingId]);
+    throw error;
+  } finally {
+    await statement.finalizeAsync();
+  }
 }
 
 // Make sure a bundled version is loaded into SQLite. Concurrent callers share one job.

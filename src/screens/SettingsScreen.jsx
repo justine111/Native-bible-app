@@ -27,6 +27,7 @@ import {
   useTheme,
 } from "../beui";
 import {
+  downloadOnlineVersion,
   importCrossReferenceData,
   importTranslation,
   prepareTranslationImport,
@@ -83,6 +84,7 @@ export default function SettingsScreen() {
   const [audioBiblesLoading, setAudioBiblesLoading] = useState(false);
   const [audioBiblesError, setAudioBiblesError] = useState("");
   const [importing, setImporting] = useState(null); // null | progress 0..1
+  const [downloading, setDownloading] = useState(null);
   const [userName, setUserName] = useState(null);
 
   useEffect(() => {
@@ -200,7 +202,8 @@ export default function SettingsScreen() {
   };
 
   const setOnlineAccess = (enabled) => {
-    if (!enabled && isOnlineVersion(s.version)) s.setVersion("kjv");
+    const selected = versions.find((version) => version.id === s.version);
+    if (!enabled && isOnlineVersion(s.version) && !selected?.offlineAvailable) s.setVersion("kjv");
     if (!enabled) {
       s.setNarrationMode("auto");
       s.setNarrationSource("device");
@@ -259,10 +262,30 @@ export default function SettingsScreen() {
     }
   };
 
+  const downloadVersion = async (version) => {
+    if (!s.allowOnlineContent) {
+      Alert.alert("Online content is off", "Enable Allow online content before downloading this version.");
+      return;
+    }
+    setDownloading({ id: version.id, progress: 0 });
+    try {
+      await downloadOnlineVersion(version, (progress) => {
+        setDownloading((current) => current?.id === version.id ? { ...current, progress } : current);
+      });
+      await refresh();
+      s.setVersion(version.id);
+      Alert.alert("Version saved offline", `${version.abbr} is ready for offline reading on this device.`);
+    } catch (error) {
+      Alert.alert("Could not download version", String(error.message || error));
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   const confirmRemove = (v) =>
     Alert.alert(
       `Remove ${v.abbr}?`,
-      "Your notes, highlights and bookmarks stay. You can import it again later.",
+      "Your notes, highlights and bookmarks stay. You can download or import the version again later.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -407,22 +430,31 @@ export default function SettingsScreen() {
                   key={v.id}
                   title={`${v.abbr}  ${v.name}`}
                   subtitle={[
-                    v.source === "online" ? "Online" : v.source === "imported" ? "Imported offline" : "Bundled offline",
+                    v.source === "online" ? "Online" : v.source === "downloaded" ? v.note : v.source === "imported" ? "Imported offline" : "Bundled offline",
                     v.source === "bundled" ? v.note : null,
                     v.attribution,
                   ].filter(Boolean).join(" · ")}
                   onPress={() => s.setVersion(v.id)}
                   right={
-                    v.id === s.version ? (
-                      <Ionicons name="checkmark" size={20} color={t.accent} />
-                    ) : v.source === "imported" ? (
-                      <Button
-                        small
-                        variant="ghost"
-                        label="Remove"
-                        onPress={() => confirmRemove(v)}
-                      />
-                    ) : null
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                      {v.id === s.version ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
+                      {v.source === "online" || v.source === "downloaded" ? (
+                        <>
+                          <Button
+                            small
+                            variant="ghost"
+                            label={downloading?.id === v.id ? `${Math.round(downloading.progress * 100)}%` : v.source === "downloaded" ? "Refresh" : "Download"}
+                            disabled={downloading !== null || importing !== null}
+                            onPress={() => downloadVersion(v)}
+                          />
+                          {v.source === "downloaded" ? (
+                            <Button small variant="ghost" label="Remove" disabled={downloading !== null || importing !== null} onPress={() => confirmRemove(v)} />
+                          ) : null}
+                        </>
+                      ) : v.source === "imported" ? (
+                        <Button small variant="ghost" label="Remove" disabled={downloading !== null || importing !== null} onPress={() => confirmRemove(v)} />
+                      ) : null}
+                    </View>
                   }
                 />
               ))}
@@ -439,18 +471,26 @@ export default function SettingsScreen() {
             </BText>
           ) : null}
           <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
+            {downloading ? (
+              <>
+                <BText variant="caption" soft>
+                  Downloading {versions.find((version) => version.id === downloading.id)?.abbr || "Bible"}: {Math.round(downloading.progress * 100)}%
+                </BText>
+                <ProgressBar value={downloading.progress} />
+              </>
+            ) : null}
             <Button
               variant="soft"
               icon="download-outline"
               label="Import a version"
               onPress={pickImport}
-              disabled={importing !== null}
+              disabled={importing !== null || downloading !== null}
             />
             {importing !== null ? <ProgressBar value={importing} /> : null}
             <BText variant="caption" soft>
-              Online Bible versions load over the internet. You can import standard Bible
-              JSON files or the TagAngBiblia and CebPinadayag files; imported
-              text is stored on this device. See the README for details.
+              Downloaded and imported text stays on this device. API.Bible downloads
+              must be refreshed at least every 30 days. Confirm your provider terms
+              allow offline storage; see the README for details.
             </BText>
           </View>
         </Section>

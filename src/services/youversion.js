@@ -4,6 +4,7 @@ import { useSettings } from '../store/settings';
 
 const API_BASE = 'https://api.youversion.com/v1';
 const responseCache = new Map();
+const bibleMetadataCache = new Map();
 let catalogPromise = null;
 let audioCatalogPromise = null;
 const audioBibleIdCache = new Map();
@@ -201,12 +202,15 @@ export async function getYouVersionAudioBibleId(stableId) {
 }
 
 async function getBibleMetadata(id) {
+  if (bibleMetadataCache.has(id)) return bibleMetadataCache.get(id);
   const metadata = await requestJson(`/bibles/${encodeURIComponent(id)}`);
   const attribution = [metadata.copyright, metadata.promotional_content]
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .find(Boolean);
   if (!attribution) throw new Error(`${metadata.title || 'This Bible'} has no display attribution.`);
-  return { ...metadata, attribution };
+  const result = { ...metadata, attribution };
+  bibleMetadataCache.set(id, result);
+  return result;
 }
 
 function decodeHtmlEntities(text) {

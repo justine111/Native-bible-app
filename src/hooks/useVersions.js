@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { VERSIONS } from '../data/versions';
 import { listTranslations } from '../db/seed';
-import { listOnlineBibles } from '../services/onlineBible';
+import { isOfflineDownloadFresh, listOnlineBibles } from '../services/onlineBible';
 import { useSettings } from '../store/settings';
 
 // Bundled versions, imported versions, and online versions available to this app.
@@ -43,7 +43,26 @@ export function useVersions() {
         source: 'imported',
         loaded: true,
       }));
-    setVersions([...bundled, ...imported, ...online]);
+    const downloaded = rows
+      .filter((r) => r.source === 'downloaded')
+      .map((r) => {
+        const offlineAvailable = isOfflineDownloadFresh(r.id, r.loaded_at);
+        return {
+          id: r.id,
+          abbr: r.abbr,
+          name: r.name,
+          language: r.language,
+          attribution: r.attribution,
+          note: offlineAvailable ? 'Downloaded for offline use' : 'Offline download expired; refresh while online',
+          source: 'downloaded',
+          loaded: offlineAvailable,
+          offlineAvailable,
+          downloadedAt: r.loaded_at,
+        };
+      });
+    const downloadedIds = new Set(downloaded.map((version) => version.id));
+    const availableOnline = online.filter((version) => !downloadedIds.has(version.id));
+    setVersions([...bundled, ...imported, ...downloaded, ...availableOnline]);
   }, [allowOnlineContent]);
 
   useEffect(() => {
