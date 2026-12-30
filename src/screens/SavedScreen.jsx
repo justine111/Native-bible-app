@@ -1,18 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import Ionicons from "../beui/Icon";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   BText,
-  Button,
   Card,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
   EmptyState,
-  Field,
   IconButton,
   Screen,
   Tabs,
@@ -36,40 +34,28 @@ import {
 } from "../db/queries";
 import { useSettings } from "../store/settings";
 import { useVigilStore } from "../store/vigil";
-import { estimateNoteHeight, htmlToPlainText, parseNoteBody, parseTags } from "../utils/noteText";
-
-// Two columns, each new note goes into the shorter one. The first few cards fade in one after another.
-function NotesGrid({ notes, onOpen, reduced }) {
-  const columns = [[], []];
-  const heights = [0, 0];
-  notes.forEach((note, order) => {
-    const c = heights[0] <= heights[1] ? 0 : 1;
-    columns[c].push({ note, order });
-    heights[c] += estimateNoteHeight(note) + space.sm;
-  });
-  return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
-      {columns.map((column, index) => (
-        <View key={index} style={{ flex: 1, gap: space.sm }}>
-          {column.map(({ note, order }) => (
-            <Animated.View
-              key={note.id}
-              entering={reduced ? undefined : FadeInDown.duration(260).delay(Math.min(order, 8) * 40)}
-            >
-              <NoteCard note={note} onPress={() => onOpen(note)} />
-            </Animated.View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
+import { htmlToPlainText, parseNoteBody, parseTags } from "../utils/noteText";
 
 function SectionLabel({ children }) {
   return (
-    <BText variant="label" soft style={{ marginTop: space.xs, marginBottom: space.xs, textTransform: "uppercase", letterSpacing: 1 }}>
+    <BText
+      variant="label"
+      soft
+      style={{ marginTop: space.xs, marginBottom: 2, textTransform: "uppercase", letterSpacing: 1 }}
+    >
       {children}
     </BText>
+  );
+}
+
+function AnimatedRow({ children, index, reduced }) {
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeInDown.duration(240).delay(Math.min(index, 8) * 35)}
+      layout={reduced ? undefined : LinearTransition.springify().damping(22).stiffness(260)}
+    >
+      {children}
+    </Animated.View>
   );
 }
 
@@ -99,13 +85,13 @@ export default function SavedScreen({ navigation, route }) {
         listBookmarks(version),
         listHighlights(version),
       ]);
-      const [bookmarks, highlights] = await Promise.all([
+      const [hydratedBookmarks, hydratedHighlights] = await Promise.all([
         hydrateVerseText(version, b),
         hydrateVerseText(version, h),
       ]);
       setNotes(n);
-      setBookmarks(bookmarks);
-      setHighlights(highlights);
+      setBookmarks(hydratedBookmarks);
+      setHighlights(hydratedHighlights);
       setLoadError(null);
     } catch (error) {
       setLoadError(error);
@@ -130,7 +116,10 @@ export default function SavedScreen({ navigation, route }) {
         if (activeTag && !parseTags(n.tags).includes(activeTag)) return false;
         if (!q) return true;
         const { text, todos } = parseNoteBody(n.body);
-        return [n.title, htmlToPlainText(text), todos.map((x) => x.text).join(" "), n.tags].join(" ").toLowerCase().includes(q);
+        return [n.title, htmlToPlainText(text), todos.map((x) => x.text).join(" "), n.tags]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
       }),
     [notes, q, activeTag]
   );
@@ -150,6 +139,42 @@ export default function SavedScreen({ navigation, route }) {
     bookmarks: ["bookmark-outline", "No bookmarks yet", "Tap a verse and choose Bookmark to keep your place."],
     highlights: ["color-wand-outline", "No highlights yet", "Tap a verse and pick a color."],
   }[tab];
+
+  const rows = useMemo(() => {
+    if (tab === "notes") {
+      const list = [];
+      if (pinned.length) {
+        list.push({ type: "section", key: "sec-pinned", label: `Pinned (${pinned.length})` });
+        pinned.forEach((n, i) => list.push({ type: "note", key: `note-${n.id}`, note: n, index: i }));
+      }
+      if (others.length) {
+        list.push({ type: "section", key: "sec-notes", label: `Notes (${others.length})` });
+        others.forEach((n, i) => list.push({ type: "note", key: `note-${n.id}`, note: n, index: pinned.length + i }));
+      }
+      return list;
+    }
+    if (tab === "prayers") {
+      const list = [];
+      if (activePrayers.length) {
+        list.push({ type: "section", key: "sec-active", label: `Praying (${activePrayers.length})` });
+        activePrayers.forEach((p, i) => list.push({ type: "prayer", key: `prayer-${p.id}`, prayer: p, index: i }));
+      }
+      if (answeredPrayers.length) {
+        list.push({ type: "section", key: "sec-answered", label: `Answered (${answeredPrayers.length})` });
+        answeredPrayers.forEach((p, i) =>
+          list.push({ type: "prayer", key: `prayer-${p.id}`, prayer: p, index: activePrayers.length + i })
+        );
+      }
+      return list;
+    }
+    const items = tab === "bookmarks" ? bookmarks : highlights;
+    return items.map((item, i) => ({
+      type: "verse",
+      key: `${tab}-${item.book}:${item.chapter}:${item.verse}`,
+      item,
+      index: i,
+    }));
+  }, [tab, pinned, others, activePrayers, answeredPrayers, bookmarks, highlights]);
 
   const renderVerseItem = (item) => {
     const isHighlight = tab === "highlights";
@@ -185,7 +210,7 @@ export default function SavedScreen({ navigation, route }) {
         </CardHeader>
         {item.text ? (
           <CardContent>
-            <BText style={{ fontFamily: fonts.scripture, fontSize: 15, lineHeight: 23 }} numberOfLines={4}>
+            <BText style={{ fontFamily: fonts.scripture, fontSize: 15, lineHeight: 23 }} numberOfLines={3}>
               {item.text}
             </BText>
           </CardContent>
@@ -194,58 +219,18 @@ export default function SavedScreen({ navigation, route }) {
     );
   };
 
-  let data;
-  let renderItem;
-  if (tab === "notes") {
-    data = visibleNotes.length ? [{ key: "notes-grid" }] : [];
-    renderItem = () => (
-      <View style={{ gap: space.sm }}>
-        {pinned.length ? (
-          <>
-            <SectionLabel>Pinned</SectionLabel>
-            <NotesGrid notes={pinned} reduced={reduced} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} />
-            {others.length ? <SectionLabel>Notes</SectionLabel> : null}
-          </>
-        ) : null}
-        {others.length ? <NotesGrid notes={others} reduced={reduced} onOpen={(n) => navigation.navigate("NoteEditor", { id: n.id })} /> : null}
-      </View>
-    );
-  } else if (tab === "prayers") {
-    data = visiblePrayers.length ? [{ key: "prayers" }] : [];
-    renderItem = () => (
-      <View style={{ gap: space.sm }}>
-        {activePrayers.length ? <SectionLabel>Praying ({activePrayers.length})</SectionLabel> : null}
-        {activePrayers.map((p) => (
-          <PrayerCard
-            key={p.id}
-            prayer={p}
-            onPress={() => navigation.navigate("PrayerEditor", { id: p.id })}
-            onPray={() => markPrayed(p.id)}
-          />
-        ))}
-        {answeredPrayers.length ? <SectionLabel>Answered ({answeredPrayers.length})</SectionLabel> : null}
-        {answeredPrayers.map((p) => (
-          <PrayerCard key={p.id} prayer={p} onPress={() => navigation.navigate("PrayerEditor", { id: p.id })} />
-        ))}
-      </View>
-    );
-  } else {
-    data = tab === "bookmarks" ? bookmarks : highlights;
-    renderItem = ({ item }) => renderVerseItem(item);
-  }
-
   const showSearch = tab === "notes" || tab === "prayers";
   const showFab = showSearch;
 
   return (
     <Screen>
       <FlatList
-        data={data}
-        keyExtractor={(item, i) => `${tab}:${item.key ?? item.id ?? `${item.book}:${item.chapter}:${item.verse}`}:${i}`}
+        data={rows}
+        keyExtractor={(row) => `${tab}:${row.key}`}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: space.lg, paddingBottom: 110, gap: space.md }}
+        contentContainerStyle={{ padding: space.lg, paddingBottom: 110, gap: space.sm }}
         ListHeaderComponent={
-          <View style={{ gap: space.md, marginBottom: space.sm }}>
+          <View style={{ gap: space.md, marginBottom: space.xs }}>
             <BText variant="display">Saved</BText>
             {loadError ? (
               <BText variant="caption" color={t.danger}>
@@ -322,7 +307,35 @@ export default function SavedScreen({ navigation, route }) {
             <EmptyState icon={empty[0]} title={empty[1]} body={empty[2]} />
           )
         }
-        renderItem={renderItem}
+        renderItem={({ item: row }) => {
+          if (row.type === "section") return <SectionLabel>{row.label}</SectionLabel>;
+          if (row.type === "note") {
+            return (
+              <AnimatedRow index={row.index} reduced={reduced}>
+                <NoteCard
+                  note={row.note}
+                  compact
+                  reduced={reduced}
+                  onPress={() => navigation.navigate("NoteEditor", { id: row.note.id })}
+                />
+              </AnimatedRow>
+            );
+          }
+          if (row.type === "prayer") {
+            return (
+              <AnimatedRow index={row.index} reduced={reduced}>
+                <PrayerCard
+                  prayer={row.prayer}
+                  compact
+                  reduced={reduced}
+                  onPress={() => navigation.navigate("PrayerEditor", { id: row.prayer.id })}
+                  onPray={() => markPrayed(row.prayer.id)}
+                />
+              </AnimatedRow>
+            );
+          }
+          return <AnimatedRow index={row.index} reduced={reduced}>{renderVerseItem(row.item)}</AnimatedRow>;
+        }}
       />
       {showFab ? (
         <Pressable
@@ -341,7 +354,6 @@ export default function SavedScreen({ navigation, route }) {
             backgroundColor: t.accent,
             opacity: pressed ? 0.88 : 1,
             transform: [{ scale: pressed ? 0.96 : 1 }],
-            shadowColor: t.accent,
             shadowOpacity: 0.35,
             shadowRadius: 14,
             shadowOffset: { width: 0, height: 8 },
