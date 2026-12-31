@@ -3,7 +3,11 @@ import { File } from 'expo-file-system';
 import { getDb } from './db';
 import { VERSIONS } from '../data/versions';
 import { BOOKS } from '../data/books';
-import { getOnlineChapter, isOnlineVersion } from '../services/onlineBible';
+import {
+  canDownloadOnlineVersion,
+  getOnlineChapter,
+  isOnlineVersion,
+} from '../services/onlineBible';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -242,6 +246,9 @@ export async function removeTranslation(id) {
 export async function downloadOnlineVersion(version, onProgress) {
   if (!version || !isOnlineVersion(version.id) || !version.abbr || !version.name) {
     throw new Error('Invalid online Bible version.');
+  }
+  if (!canDownloadOnlineVersion(version.id)) {
+    throw new Error('Offline downloads are disabled until this provider permits local storage.');
   }
   const db = await getDb();
   const stagingId = `${version.id}#download`;

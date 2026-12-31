@@ -52,13 +52,13 @@ the keys for the providers you want to use:
 - `EXPO_PUBLIC_YOUVERSION_APP_KEY` is optional and is disabled in the example configuration.
 
 Online chapters load when read by default. From Settings > Bible version, a configured
-online version can be downloaded to this device for offline reading, searching, comparison,
-and study. Downloads are saved in the local SQLite database, not bundled in the app or
-shared with other users. Copyright notices are retained from provider metadata or the
-provider's required attribution text. Confirm that your provider agreement permits offline
-storage. API.Bible requires cached content to be refreshed at least every 30 days; the app
-marks those downloads expired after that period and requires an online refresh. After adding
-or changing an environment key, restart Expo so it is included in the app bundle.
+online version can be read while connected or downloaded for offline use. Offline copies
+expire after 30 days and must be refreshed while online. Copyright notices are retained
+from provider metadata or the provider's required attribution text. After adding or
+changing an environment key, restart Expo so it is included in the app bundle. EAS builds
+also need the provider's `EXPO_PUBLIC_` variables configured for the matching build
+environment (for example, Preview); `.env.local` is git-ignored and is not a
+production-secret store.
 
 ## Story videos
 
@@ -67,18 +67,22 @@ Accepts a YouTube link, a YouTube ID, or a direct .mp4 URL.
 
 ## Audio narration
 
-Uses the device text-to-speech voices (expo-speech). Narration works offline for bundled
-versions; YouVersion passages need an internet connection. Pick a voice and speed in
-Settings. Narration can continue through chapters, follows the active verse, and has a sleep timer.
-The Book picker can play a whole book from its first chapter. Narration stops when the app is
-backgrounded, which is a limit of expo-speech.
+Uses the device text-to-speech voices (expo-speech) or foreground YouVersion audio streaming.
+Device narration works offline for locally available Bible text; YouVersion audio needs an
+internet connection. Pick a voice and speed in Settings. Narration can continue through
+chapters, follows the active verse, and has a sleep timer. The Book picker can play a whole
+book from its first chapter. Playback stops when the app is backgrounded; background playback
+and downloadable audio are not enabled.
 
 ## Study, sharing, and privacy
 
 The Study tab includes local spaced-repetition verse review, a catch-up Bible reading plan,
 and topic searches against the selected local version. Daily reminders are local notifications.
 Verse cards are rendered on-device before sharing. Notes, highlights, bookmarks, memory progress,
-and plan progress can be exported from Settings as Markdown or JSON.
+plan progress, and prayers can be exported from Settings as Markdown or JSON. JSON backups
+include note and prayer image attachments and can replace the app's local study data on import;
+restored prayer reminders must be enabled again. Markdown is a readable report, not a restorable
+backup. Data remains on this device unless you explicitly export and share a backup.
 
 Reading preferences include paper, sepia, and AMOLED page themes, scripture fonts,
 line spacing, and flowing paragraph mode. Bible narration has a mini player above

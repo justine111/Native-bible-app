@@ -6,7 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as Speech from "expo-speech";
 import { BookOpen, Database, LayoutGrid, Monitor, Moon, Sun } from "lucide-react-native";
 import Ionicons from "../beui/Icon";
-import { shareUserBackup } from "../services/backup";
+import { restoreUserBackup, shareUserBackup } from "../services/backup";
 import { cancelReadingReminder, scheduleReadingReminder } from "../services/reminders";
 import {
   BText,
@@ -35,7 +35,7 @@ import {
   removeTranslation,
 } from "../db/seed";
 import { useVersions } from "../hooks/useVersions";
-import { isOnlineVersion } from "../services/onlineBible";
+import { canDownloadOnlineVersion, isOnlineVersion } from "../services/onlineBible";
 import { getUserProfile, saveUserProfile } from "../services/onboarding";
 import { isYouVersionConfigured, listYouVersionAudioBibles } from "../services/youversion";
 import { useSettings } from "../store/settings";
@@ -136,6 +136,7 @@ export default function SettingsScreen() {
   const [avatarStyle, setAvatarStyle] = useState("lorelei");
   const [photoUri, setPhotoUri] = useState(null);
   const [lastBackupNote, setLastBackupNote] = useState("Local device storage");
+  const [restoringBackup, setRestoringBackup] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -270,6 +271,46 @@ export default function SettingsScreen() {
       setLastBackupNote(`Last exported ${format.toUpperCase()} just now`);
     } catch (error) {
       Alert.alert("Could not export data", String(error.message || error));
+    }
+  };
+
+  const pickBackupRestore = async () => {
+    try {
+      const res = await pickJsonDocument();
+      if (res.canceled || !res.assets?.length) return;
+      const backupFile = new File(res.assets[0].uri);
+      if (backupFile.size > 150 * 1024 * 1024) {
+        throw new Error("The backup exceeds the 150 MB import limit.");
+      }
+      const backup = JSON.parse(await backupFile.text());
+      Alert.alert(
+        "Replace local study data?",
+        "This replaces local notes, prayers, highlights, bookmarks, reading progress, and imported cross-references. Export your current data first if you may need it. Restored prayer reminders must be enabled again.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Replace data",
+            style: "destructive",
+            onPress: async () => {
+              setRestoringBackup(true);
+              try {
+                const result = await restoreUserBackup(backup);
+                setLastBackupNote("Restored from JSON backup");
+                Alert.alert(
+                  "Restore complete",
+                  `Restored ${result.notes} notes and ${result.prayers} prayers. Re-enable any prayer reminders you want to use.`
+                );
+              } catch (error) {
+                Alert.alert("Could not restore backup", String(error.message || error));
+              } finally {
+                setRestoringBackup(false);
+              }
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      Alert.alert("Could not read backup", String(error.message || error));
     }
   };
 
@@ -642,9 +683,11 @@ export default function SettingsScreen() {
                     title={`${v.abbr} · ${v.name}`}
                     subtitle={[
                       v.source === "online"
-                        ? "Online"
+                        ? "Online · available for offline download for 30 days"
                         : v.source === "downloaded"
-                        ? "Downloaded offline"
+                        ? v.offlineAvailable
+                          ? "Downloaded offline"
+                          : v.note
                         : v.source === "imported"
                         ? "Imported offline"
                         : "Bundled offline",
@@ -656,7 +699,8 @@ export default function SettingsScreen() {
                     right={
                       <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
                         {v.id === s.version ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
-                        {v.source === "online" || v.source === "downloaded" ? (
+                        {(v.source === "online" || v.source === "downloaded") &&
+                        canDownloadOnlineVersion(v.id) ? (
                           <Button
                             small
                             variant="ghost"
@@ -719,9 +763,18 @@ export default function SettingsScreen() {
           <GroupCard title="Backup & Import" subtitle={lastBackupNote}>
             <View style={{ padding: space.lg, gap: space.sm }}>
               <View style={{ flexDirection: "row", gap: space.sm }}>
-                <Button variant="soft" label="Export Markdown" onPress={() => exportData("md")} style={{ flex: 1 }} />
-                <Button variant="soft" label="Export JSON" onPress={() => exportData("json")} style={{ flex: 1 }} />
+                <Button variant="soft" label="Export Markdown" onPress={() => exportData("md")} style={{ flex: 1 }} disabled={restoringBackup} />
+                <Button variant="soft" label="Export JSON" onPress={() => exportData("json")} style={{ flex: 1 }} disabled={restoringBackup} />
               </View>
+              <Button
+                variant="ghost"
+                label={restoringBackup ? "Restoring backup…" : "Import JSON backup"}
+                onPress={pickBackupRestore}
+                disabled={restoringBackup}
+              />
+              <BText variant="caption" soft>
+                JSON backups include local study data and attached images. Import replaces the current local study data; prayer reminders need to be enabled again.
+              </BText>
               <Button variant="ghost" label="Import cross-reference JSON" onPress={pickCrossReferences} />
             </View>
           </GroupCard>

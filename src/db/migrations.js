@@ -5,7 +5,7 @@ const MIGRATIONS = [
     async up(db) {
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS translations (
-          id TEXT PRIMARY KEY NOT NOT NULL,
+          id TEXT PRIMARY KEY NOT NULL,
           abbr TEXT NOT NULL,
           name TEXT NOT NULL,
           language TEXT NOT NULL DEFAULT 'en',
@@ -69,7 +69,7 @@ const MIGRATIONS = [
           verse INTEGER NOT NULL,
           next_review_at INTEGER NOT NULL,
           interval_days INTEGER NOT NULL DEFAULT 0,
-          repetitions INTEGER NOT NOT NULL DEFAULT 0,
+          repetitions INTEGER NOT NULL DEFAULT 0,
           created_at INTEGER NOT NULL,
           PRIMARY KEY (book, chapter, verse)
         ) WITHOUT ROWID;

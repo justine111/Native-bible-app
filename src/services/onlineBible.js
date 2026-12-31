@@ -14,14 +14,36 @@ export function isOnlineVersion(version) {
     (version.startsWith('yv:') || version.startsWith('api:') || version.startsWith('esv:'));
 }
 
-const API_BIBLE_CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+const OFFLINE_DOWNLOAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const ONLINE_DOWNLOAD_POLICIES = {
+  api: { allowed: true, maxAgeMs: OFFLINE_DOWNLOAD_MAX_AGE_MS },
+  esv: { allowed: true, maxAgeMs: OFFLINE_DOWNLOAD_MAX_AGE_MS },
+  yv: { allowed: true, maxAgeMs: OFFLINE_DOWNLOAD_MAX_AGE_MS },
+};
 const chapterCache = new Map();
 
+function downloadPolicyFor(version) {
+  if (typeof version !== 'string') return null;
+  if (version.startsWith('api:')) return ONLINE_DOWNLOAD_POLICIES.api;
+  if (version.startsWith('esv:')) return ONLINE_DOWNLOAD_POLICIES.esv;
+  if (version.startsWith('yv:')) return ONLINE_DOWNLOAD_POLICIES.yv;
+  return null;
+}
+
+export function canDownloadOnlineVersion(version) {
+  const policy = downloadPolicyFor(version);
+  return Boolean(policy?.allowed && Number.isFinite(policy.maxAgeMs) && policy.maxAgeMs > 0);
+}
+
 export function isOfflineDownloadFresh(version, downloadedAt) {
+  const policy = downloadPolicyFor(version);
   return Boolean(
-    typeof version === 'string' &&
-      downloadedAt &&
-      (!version.startsWith('api:') || Date.now() - downloadedAt < API_BIBLE_CACHE_MAX_AGE)
+    canDownloadOnlineVersion(version) &&
+      policy &&
+      Number.isFinite(downloadedAt) &&
+      downloadedAt > 0 &&
+      downloadedAt <= Date.now() &&
+      Date.now() - downloadedAt < policy.maxAgeMs
   );
 }
 

@@ -53,7 +53,9 @@ export function useVersions() {
           name: r.name,
           language: r.language,
           attribution: r.attribution,
-          note: offlineAvailable ? 'Downloaded for offline use' : 'Offline download expired; refresh while online',
+          note: offlineAvailable
+            ? 'Downloaded for offline use'
+            : 'Offline copy expired; connect to the internet and refresh it',
           source: 'downloaded',
           loaded: offlineAvailable,
           offlineAvailable,
