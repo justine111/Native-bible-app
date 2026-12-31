@@ -34,7 +34,10 @@ export default function VerseActionSheet({
 
   if (!target) return <Sheet visible={false} onClose={onClose} />;
 
-  const ref = formatRef(target.book, target.chapter, target.verse);
+  const firstRef = formatRef(target.book, target.chapter, target.verse);
+  const ref = target.endVerse && target.endVerse > target.verse
+    ? `${firstRef}\u2013${target.endVerse}`
+    : firstRef;
   const quote = `\u201C${target.text}\u201D\n${ref} (${versionAbbr})`;
   const attributions = [...new Set(crossReferences.map((item) => item.attribution).filter(Boolean))];
 

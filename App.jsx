@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -313,17 +314,19 @@ export default function App() {
   }, [appReady, splashPrevented]);
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider mode={themeMode}>
-        {appReady && onboardingComplete !== null && (
-          <Shell
-            onboardingComplete={onboardingComplete}
-            onOnboardingComplete={() => setOnboardingComplete(true)}
-          />
-        )}
-        {splashVisible && <VerseaSplash ready={!!appReady} exiting={splashExiting} />}
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider mode={themeMode}>
+          {appReady && onboardingComplete !== null && (
+            <Shell
+              onboardingComplete={onboardingComplete}
+              onOnboardingComplete={() => setOnboardingComplete(true)}
+            />
+          )}
+          {splashVisible && <VerseaSplash ready={!!appReady} exiting={splashExiting} />}
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

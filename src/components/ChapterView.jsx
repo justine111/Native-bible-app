@@ -1,5 +1,7 @@
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import Ionicons from "../beui/Icon";
 import Animated, { FadeIn } from 'react-native-reanimated';
 import {
@@ -13,17 +15,34 @@ import { Button } from './vui';
 import { getBook, stepChapter } from '../data/books';
 import { useReducedMotionPreference } from '../hooks/use-reduced-motion';
 
-const Verse = memo(function Verse({ item, fill, current, selected, bookmarked, hasNote, memorized, scale, lineSpacing, scriptureFont, inkColor, accentColor, onPress }) {
+const Verse = memo(function Verse({ item, fill, current, selected, selectedRange, bookmarked, hasNote, memorized, scale, lineSpacing, scriptureFont, inkColor, accentColor, onPress, onMeasureVerse }) {
   const t = useTheme();
+  const rowRef = useRef(null);
+  const setRowRef = useCallback((node) => {
+    rowRef.current = node;
+    onMeasureVerse(item.verse, node);
+  }, [item.verse, onMeasureVerse]);
   const fontFamily = scriptureFont === 'serif' ? fonts.fallbackSerif : scriptureFont === 'sans' ? fonts.ui : fonts.scripture;
   const boldFontFamily = scriptureFont === 'serif' ? 'serif' : scriptureFont === 'sans' ? fonts.uiSemibold : fonts.scriptureBold;
   const size = 20 * scale;
-  const background = fill !== 'transparent' ? fill : current || selected ? t.accentSoft : 'transparent';
+  const isInRange = selectedRange &&
+    item.verse >= Math.min(selectedRange.start, selectedRange.end) &&
+    item.verse <= Math.max(selectedRange.start, selectedRange.end);
+  const background = isInRange
+    ? t.accentSoft
+    : fill !== 'transparent'
+      ? fill
+      : current || selected
+        ? t.accentSoft
+        : 'transparent';
   return (
     <Pressable
+      ref={setRowRef}
+      onLayout={() => rowRef.current && onMeasureVerse(item.verse, rowRef.current)}
       onPress={(event) => onPress(item, event.nativeEvent.pageY)}
       accessibilityRole="button"
       accessibilityLabel={`Verse ${item.verse}. ${item.text}`}
+      accessibilityHint="Press and hold, then drag across verses to select a passage."
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -135,13 +154,19 @@ export default function ChapterView({
   currentIndex,
   focusVerse,
   selectedVerse,
+  selectedRange,
   onVersePress,
+  onVerseRangeSelected,
   onGoChapter,
   onScroll,
 }) {
   const t = useTheme();
   const reducedMotion = useReducedMotionPreference();
   const listRef = useRef(null);
+  const verseNodes = useRef(new Map());
+  const verseLayouts = useRef(new Map());
+  const activeRange = useRef(null);
+  const [dragRange, setDragRange] = useState(null);
   const readingColors = readingTheme === 'sepia'
     ? { background: t.mode === 'dark' ? '#241F17' : '#F3E8D2', ink: t.mode === 'dark' ? '#E9DCC6' : '#3D3328', accent: t.mode === 'dark' ? '#E6C98C' : '#805B2A' }
     : readingTheme === 'amoled'
@@ -168,6 +193,81 @@ export default function ChapterView({
     }
   }, [paragraphMode]);
 
+  const measureVerse = useCallback((verse, node) => {
+    if (!node) {
+      verseNodes.current.delete(verse);
+      verseLayouts.current.delete(verse);
+      return;
+    }
+    verseNodes.current.set(verse, node);
+    node.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) {
+        verseLayouts.current.set(verse, { top: y, bottom: y + height, middle: y + height / 2 });
+      }
+    });
+  }, []);
+
+  const measureVisibleVerses = useCallback(() => {
+    verseNodes.current.forEach((node, verse) => {
+      node.measureInWindow((x, y, width, height) => {
+        if (width > 0 && height > 0) {
+          verseLayouts.current.set(verse, { top: y, bottom: y + height, middle: y + height / 2 });
+        }
+      });
+    });
+  }, []);
+
+  const verseAtY = useCallback((absoluteY, allowNearest = true) => {
+    let closest = null;
+    let distance = Infinity;
+    verseLayouts.current.forEach((layout, verse) => {
+      if (absoluteY >= layout.top && absoluteY <= layout.bottom) {
+        closest = verse;
+        distance = 0;
+        return;
+      }
+      const nextDistance = Math.abs(absoluteY - layout.middle);
+      if (nextDistance < distance) {
+        closest = verse;
+        distance = nextDistance;
+      }
+    });
+    return allowNearest && distance <= 48 ? closest : null;
+  }, []);
+
+  const beginRange = useCallback((absoluteY) => {
+    const verse = verseAtY(absoluteY, false);
+    if (!verse) return;
+    activeRange.current = { start: verse, end: verse };
+    setDragRange(activeRange.current);
+  }, [verseAtY]);
+
+  const extendRange = useCallback((absoluteY) => {
+    if (!activeRange.current) return;
+    const verse = verseAtY(absoluteY);
+    if (!verse || verse === activeRange.current.end) return;
+    activeRange.current = { ...activeRange.current, end: verse };
+    setDragRange(activeRange.current);
+  }, [verseAtY]);
+
+  const finishRange = useCallback(() => {
+    const range = activeRange.current;
+    activeRange.current = null;
+    setDragRange(null);
+    if (range) onVerseRangeSelected?.(range.start, range.end);
+  }, [onVerseRangeSelected]);
+
+  const selectionGesture = useMemo(
+    () => Gesture.Pan()
+      .enabled(!paragraphMode)
+      .activateAfterLongPress(450)
+      .minDistance(0)
+      .onStart((event) => scheduleOnRN(beginRange, event.absoluteY))
+      .onUpdate((event) => scheduleOnRN(extendRange, event.absoluteY))
+      .onEnd(() => scheduleOnRN(finishRange)),
+    [beginRange, extendRange, finishRange, paragraphMode],
+  );
+
   useEffect(() => {
     if (currentIndex != null && currentIndex >= 0) scrollTo(currentIndex);
   }, [currentIndex, scrollTo]);
@@ -187,13 +287,23 @@ export default function ChapterView({
             {item.map((verse, verseIndex) => {
               const isCurrent = currentIndex === verseIndex;
               const fill = highlightFill(highlights[verse.verse], t.mode);
-              const backgroundColor = fill !== 'transparent' ? fill : isCurrent || selectedVerse === verse.verse ? t.accentSoft : 'transparent';
+              const isInRange = (selectedRange || dragRange) &&
+                verse.verse >= Math.min((selectedRange || dragRange).start, (selectedRange || dragRange).end) &&
+                verse.verse <= Math.max((selectedRange || dragRange).start, (selectedRange || dragRange).end);
+              const backgroundColor = isInRange
+                ? t.accentSoft
+                : fill !== 'transparent'
+                  ? fill
+                  : isCurrent || selectedVerse === verse.verse
+                    ? t.accentSoft
+                    : 'transparent';
               return (
                 <Text
                   key={verse.verse}
                   accessibilityRole="button"
                   accessibilityLabel={`Verse ${verse.verse}. ${verse.text}`}
                   onPress={(event) => onVersePress(verse, event.nativeEvent.pageY)}
+                  onLongPress={(event) => onVersePress(verse, event.nativeEvent.pageY)}
                   style={{ backgroundColor, color: readingColors.ink }}
                 >
                   <Text style={{ color: readingColors.accent, fontFamily: scriptureFontBold, fontSize: size * 0.62 }}>
@@ -219,6 +329,7 @@ export default function ChapterView({
           fill={highlightFill(highlights[item.verse], t.mode)}
           current={currentIndex === index}
           selected={selectedVerse === item.verse}
+          selectedRange={dragRange || selectedRange}
           bookmarked={bookmarks.has(item.verse)}
           memorized={memorizedVerses.has(item.verse)}
           hasNote={noteVerses.has(item.verse)}
@@ -228,41 +339,48 @@ export default function ChapterView({
           inkColor={readingColors.ink}
           accentColor={readingColors.accent}
           onPress={onVersePress}
+          onMeasureVerse={measureVerse}
         />
       );
     },
-    [paragraphMode, highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, fontScale, lineSpacing, scriptureFont, onVersePress, t.mode, readingColors.ink, scriptureFontFamily, scriptureFontBold, t.accent, t.accentSoft]
+    [paragraphMode, highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, selectedRange, dragRange, fontScale, lineSpacing, scriptureFont, onVersePress, measureVerse, t.mode, readingColors.ink, scriptureFontFamily, scriptureFontBold, t.accent, t.accentSoft]
   );
 
   return (
-    <Animated.View
-      key={`${book}:${chapter}`}
-      entering={reducedMotion ? undefined : FadeIn.duration(220)}
-      style={{ flex: 1, backgroundColor: readingColors.background }}
-    >
-      <FlatList
-        ref={listRef}
-        data={listData}
-        keyExtractor={(item, index) => paragraphMode ? 'paragraph' : String(item.verse)}
-        renderItem={renderItem}
-        extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
-        ListHeaderComponent={
-          <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} backgroundColor={readingColors.background} inkColor={readingColors.ink} accentColor={readingColors.accent} />
-        }
-        ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} copyright={copyright} backgroundColor={readingColors.background} inkColor={readingColors.ink} />}
-        onScrollToIndexFailed={(info) => {
-          setTimeout(() => scrollTo(Math.min(info.index, paragraphMode ? 0 : verses.length - 1)), 120);
-        }}
-        onScroll={onScroll}
-        scrollEventThrottle={100}
-        initialNumToRender={20}
-        windowSize={9}
-        showsVerticalScrollIndicator={false}
-        style={{
-          flex: 1,
-          backgroundColor: readingColors.background,
-        }}
-      />
-    </Animated.View>
+    <GestureDetector gesture={selectionGesture}>
+      <Animated.View
+        key={`${book}:${chapter}`}
+        entering={reducedMotion ? undefined : FadeIn.duration(220)}
+        collapsable={false}
+        style={{ flex: 1, backgroundColor: readingColors.background }}
+      >
+        <FlatList
+          ref={listRef}
+          data={listData}
+          keyExtractor={(item, index) => paragraphMode ? 'paragraph' : String(item.verse)}
+          renderItem={renderItem}
+          extraData={[highlights, bookmarks, memorizedVerses, noteVerses, currentIndex, selectedVerse, selectedRange, dragRange, fontScale, lineSpacing, scriptureFont, paragraphMode, readingTheme, t.mode]}
+          ListHeaderComponent={
+            <ChapterHeading book={book} chapter={chapter} versionAbbr={versionAbbr} count={verses.length} backgroundColor={readingColors.background} inkColor={readingColors.ink} accentColor={readingColors.accent} />
+          }
+          ListFooterComponent={<ChapterFooter book={book} chapter={chapter} onGo={onGoChapter} copyright={copyright} backgroundColor={readingColors.background} inkColor={readingColors.ink} />}
+          onScrollToIndexFailed={(info) => {
+            setTimeout(() => scrollTo(Math.min(info.index, paragraphMode ? 0 : verses.length - 1)), 120);
+          }}
+          onScroll={(event) => {
+            measureVisibleVerses();
+            onScroll?.(event);
+          }}
+          scrollEventThrottle={100}
+          initialNumToRender={20}
+          windowSize={9}
+          showsVerticalScrollIndicator={false}
+          style={{
+            flex: 1,
+            backgroundColor: readingColors.background,
+          }}
+        />
+      </Animated.View>
+    </GestureDetector>
   );
 }

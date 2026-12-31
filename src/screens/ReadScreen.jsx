@@ -13,7 +13,6 @@ import {
   Screen,
   Segmented,
   Sheet,
-  VPill,
   space,
   useTheme,
 } from "../beui";
@@ -22,6 +21,7 @@ import NoteEditorSheet from "../components/NoteEditorSheet";
 import SleepTimerSheet from "../components/SleepTimerSheet";
 import VerseActionSheet from "../components/VerseActionSheet";
 import VersePopover from "../components/VersePopover";
+import { VPill } from "../components/vui";
 import { getBook, stepChapter } from "../data/books";
 import { getVerseCrossReferences, setHighlight, toggleBookmark, toggleMemorizedVerse } from "../db/queries";
 import { useChapter } from "../hooks/useChapter";
@@ -76,6 +76,7 @@ export default function ReadScreen({ navigation, route }) {
 
   const [focusVerse, setFocusVerse] = useState(null);
   const [target, setTarget] = useState(null);
+  const [selectedRange, setSelectedRange] = useState(null);
   const [crossReferences, setCrossReferences] = useState([]);
   const [crossReferencesError, setCrossReferencesError] = useState(null);
   const [noteDraft, setNoteDraft] = useState(null);
@@ -235,9 +236,36 @@ export default function ReadScreen({ navigation, route }) {
 
   // Tapping a verse opens the small toolbar next to it; "More" opens the full sheet.
   const onVersePress = useCallback(
-    (item, pageY) => setPopover({ book, chapter, verse: item.verse, text: item.text, y: pageY || 240 }),
+    (item, pageY) => {
+      setSelectedRange(null);
+      setPopover({ book, chapter, verse: item.verse, text: item.text, y: pageY || 240 });
+    },
     [book, chapter],
   );
+
+  const onVerseRangeSelected = useCallback((firstVerse, lastVerse) => {
+    const start = Math.min(firstVerse, lastVerse);
+    const end = Math.max(firstVerse, lastVerse);
+    const selectedVerses = data.verses.filter((verse) => verse.verse >= start && verse.verse <= end);
+    if (!selectedVerses.length) return;
+    setPopover(null);
+    setSelectedRange({ start, end });
+    setTarget({
+      book,
+      chapter,
+      verse: start,
+      endVerse: end,
+      verses: selectedVerses,
+      text: selectedVerses.length === 1
+        ? selectedVerses[0].text
+        : selectedVerses.map((verse) => `${verse.verse} ${verse.text}`).join("\n"),
+    });
+  }, [book, chapter, data.verses]);
+
+  const closeVerseActions = useCallback(() => {
+    setTarget(null);
+    setSelectedRange(null);
+  }, []);
 
   useEffect(() => {
     if (narration.status === "idle") {
@@ -421,7 +449,9 @@ export default function ReadScreen({ navigation, route }) {
         currentIndex={narration.status === "idle" ? null : narration.index}
         focusVerse={focusVerse}
         selectedVerse={popover ? popover.verse : null}
+        selectedRange={selectedRange}
         onVersePress={onVersePress}
+        onVerseRangeSelected={onVerseRangeSelected}
         onGoChapter={goChapter}
         onScroll={handleChapterScroll}
       />
@@ -462,22 +492,47 @@ export default function ReadScreen({ navigation, route }) {
         target={target}
         versionAbbr={versionAbbr}
         highlight={target ? data.highlights[target.verse] : null}
-        bookmarked={target ? data.bookmarks.has(target.verse) : false}
-        memorized={target ? data.memorizedVerses.has(target.verse) : false}
+        bookmarked={target
+          ? (target.verses || [{ verse: target.verse }]).every((verse) => data.bookmarks.has(verse.verse))
+          : false}
+        memorized={target
+          ? (target.verses || [{ verse: target.verse }]).every((verse) => data.memorizedVerses.has(verse.verse))
+          : false}
         crossReferences={crossReferences}
         crossReferencesError={crossReferencesError}
-        onClose={() => setTarget(null)}
+        onClose={closeVerseActions}
         onHighlight={async (color) => {
-          await setHighlight(target.book, target.chapter, target.verse, color);
+          const verseNumbers = target.verses
+            ? target.verses.map((verse) => verse.verse)
+            : [target.verse];
+          for (const verseNumber of verseNumbers) {
+            await setHighlight(target.book, target.chapter, verseNumber, color);
+          }
           data.refresh();
         }}
         onBookmark={async () => {
-          await toggleBookmark(target.book, target.chapter, target.verse);
+          const verseNumbers = target.verses
+            ? target.verses.map((verse) => verse.verse)
+            : [target.verse];
+          const removeAll = verseNumbers.every((verseNumber) => data.bookmarks.has(verseNumber));
+          for (const verseNumber of verseNumbers) {
+            if (data.bookmarks.has(verseNumber) === removeAll) {
+              await toggleBookmark(target.book, target.chapter, verseNumber);
+            }
+          }
           data.refresh();
         }}
         onMemorize={async () => {
           try {
-            await toggleMemorizedVerse(target.book, target.chapter, target.verse);
+            const verseNumbers = target.verses
+              ? target.verses.map((verse) => verse.verse)
+              : [target.verse];
+            const removeAll = verseNumbers.every((verseNumber) => data.memorizedVerses.has(verseNumber));
+            for (const verseNumber of verseNumbers) {
+              if (data.memorizedVerses.has(verseNumber) === removeAll) {
+                await toggleMemorizedVerse(target.book, target.chapter, verseNumber);
+              }
+            }
             data.refresh();
           } catch (error) {
             Alert.alert("Could not update memory verse", String(error.message || error));
@@ -489,12 +544,12 @@ export default function ReadScreen({ navigation, route }) {
             chapter: target.chapter,
             verse: target.verse,
           });
-          setTarget(null);
+          closeVerseActions();
         }}
         onListen={() => {
           const i = data.verses.findIndex((v) => v.verse === target.verse);
           narration.playFrom(i);
-          setTarget(null);
+          closeVerseActions();
         }}
         onCreateImage={() => {
           navigation.navigate("VerseCard", {
@@ -505,7 +560,7 @@ export default function ReadScreen({ navigation, route }) {
             versionAbbr,
             attribution: data.attribution,
           });
-          setTarget(null);
+          closeVerseActions();
         }}
         onProject={() => {
           navigation.navigate("Projector", {
@@ -516,7 +571,7 @@ export default function ReadScreen({ navigation, route }) {
             versionAbbr,
             version,
           });
-          setTarget(null);
+          closeVerseActions();
         }}
         onCompare={() => {
           navigation.navigate("Compare", {
@@ -525,10 +580,10 @@ export default function ReadScreen({ navigation, route }) {
             verse: target.verse,
             primaryVersion: version,
           });
-          setTarget(null);
+          closeVerseActions();
         }}
         onOpenCrossReference={(reference) => {
-          setTarget(null);
+          closeVerseActions();
           navigation.navigate("Tabs", {
             screen: "Bible",
             params: { book: reference.book, chapter: reference.chapter, verse: reference.verse },

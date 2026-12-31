@@ -1,378 +1,242 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import Ionicons from "../beui/Icon";
-import { BText, Field, IconButton, Sheet, space, useTheme } from "../beui";
-import { Button } from "./vui";
+import { BText, Button, HIGHLIGHTS, Sheet, highlightFill, radius, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
-import { deleteNote, saveNote } from "../db/queries";
+import { deleteNote, getVerseText, saveNote } from "../db/queries";
 import { useSettings } from "../store/settings";
 import VerseHelperSheet from "../components/VerseHelperSheet";
 import RichEditorBox from "../components/RichEditorBox";
 import { deleteJournalImages, pickJournalImage, removedJournalImages } from "../services/journalImages";
-import { escapeHtmlText, htmlToPlainText, parseNoteBody, serializeNoteBody, toEditorHtml } from "../utils/noteText";
+import { htmlToPlainText, parseNoteBody, serializeNoteBody } from "../utils/noteText";
 
-let todoId = 0;
-const newTodo = (text = "", checked = false) => ({ id: `t${++todoId}`, text, checked });
-
-function Chip({ icon, label, onPress, onClear, active }) {
-  const t = useTheme();
-  return (
-    <View style={{
-      flexDirection: "row", alignItems: "center", gap: 7,
-      paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999,
-      borderWidth: 1, borderColor: active ? t.accent : t.inkSoft,
-      backgroundColor: active ? `${t.accent}18` : "transparent",
-    }}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-        style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-        <Ionicons name={icon} size={16} color={active ? t.accent : t.inkSoft} />
-        <BText variant="caption" style={{ color: active ? t.accent : t.ink }}>{label}</BText>
-      </Pressable>
-      {onClear ? (
-        <Pressable onPress={onClear} hitSlop={10} accessibilityLabel={`Remove ${label}`}>
-          <Ionicons name="close" size={14} color={t.inkSoft} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-function SectionHeading({ icon, title, detail, action }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-        <Ionicons name={icon} size={17} color={t.accent} />
-        <BText>{title}</BText>
-        {detail ? <BText variant="caption" soft>{detail}</BText> : null}
-      </View>
-      {action || null}
-    </View>
-  );
-}
+const LABELS = ["encouragement", "obedience", "sin", "worship", "memorization"];
 
 export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
   const t = useTheme();
   const version = useSettings((s) => s.version);
+
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [editorResetKey, setEditorResetKey] = useState(0);
-  const [todos, setTodos] = useState([]);
-  const [images, setImages] = useState([]);
-  const [speaker, setSpeaker] = useState("");
-  const [showSpeaker, setShowSpeaker] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(true);
+  const [labels, setLabels] = useState([]);
+  const [colorId, setColorId] = useState(null);
   const [verse, setVerse] = useState(null);
+  const [verseText, setVerseText] = useState("");
   const [verseOpen, setVerseOpen] = useState(false);
+  const [images, setImages] = useState([]);
   const [busy, setBusy] = useState(false);
+
   const savedImages = useRef([]);
   const initial = useRef("");
-  const todoRefs = useRef({});
 
-  const noteKey = note
-    ? `${note.id || "new"}:${note.book || ""}:${note.chapter || ""}:${note.verse || ""}`
-    : "none";
-  const snapshot = (s) => JSON.stringify(s);
+  const noteKey = note ? `${note.id || "new"}:${note.book || ""}:${note.chapter || ""}:${note.verse || ""}` : "none";
+  const snap = (s) => JSON.stringify(s);
 
   useEffect(() => {
-    if (!visible) return;
-    const parsed = parseNoteBody(note?.body || "");
-    const noteImages = Array.isArray(note?.images) ? note.images : [];
-    const initTodos = parsed.todos.map((x) => newTodo(x.text, x.checked));
-    const initVerse = note?.book && note?.chapter
-      ? { book: note.book, chapter: note.chapter, verse: note.verse || 1 } : null;
-    setTitle(note?.title || "");
-    setBody(toEditorHtml(parsed.text));
-    setEditorResetKey((k) => k + 1);
-    setTodos(initTodos);
+    if (!visible || !note) return;
+    const parsed = parseNoteBody(note.body || "");
+    const noteImages = Array.isArray(note.images) ? note.images : [];
+    const initVerse = note.book && note.chapter ? { book: note.book, chapter: note.chapter, verse: note.verse || 1 } : null;
+    const initLabels = Array.isArray(note.labels) ? note.labels : [];
+    const initColor = note.color || null;
+
+    setTitle(note.title || "");
+    setBody(parsed.text || "");
+    setIsPrivate(note.isPrivate ?? true);
+    setLabels(initLabels);
+    setColorId(initColor);
+    setVerse(initVerse);
+    setVerseText("");
     setImages(noteImages);
     savedImages.current = noteImages;
-    setSpeaker(note?.speaker || "");
-    setShowSpeaker(!!note?.speaker);
-    setVerse(initVerse);
-    initial.current = snapshot({
-      title: note?.title || "", body: htmlToPlainText(toEditorHtml(parsed.text)),
-      todos: initTodos.map(({ text, checked }) => ({ text, checked })),
-      images: noteImages, speaker: note?.speaker || "", verse: initVerse,
-    });
+
+    initial.current = snap({ title: note.title || "", body: parsed.text || "", isPrivate: note.isPrivate ?? true, labels: initLabels, colorId: initColor, verse: initVerse });
   }, [noteKey, visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = useMemo(() => snapshot({
-    title, body: htmlToPlainText(body),
-    todos: todos.map(({ text, checked }) => ({ text, checked })),
-    images, speaker, verse,
-  }) !== initial.current, [title, body, todos, images, speaker, verse]);
+  useEffect(() => {
+    if (!verse) return setVerseText("");
+    let alive = true;
+    getVerseText(version, verse.book, verse.chapter, verse.verse)
+      .then((txt) => alive && txt && setVerseText(txt))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [verse, version]);
 
-  const stats = useMemo(() => {
-    const text = htmlToPlainText(body).trim();
-    const words = text ? text.split(/\s+/).length : 0;
-    const items = todos.filter((x) => x.text.trim());
-    return { words, done: items.filter((x) => x.checked).length, total: items.length };
-  }, [body, todos]);
+  const dirty = snap({ title, body, isPrivate, labels, colorId, verse }) !== initial.current;
+  const canSave = useMemo(() => Boolean(title.trim() || body.trim() || verse || images.length), [title, body, verse, images.length]);
 
   if (!note) return null;
 
-  const linked = verse?.book && verse?.chapter;
-  const canSave = title.trim() || stats.words > 0 || stats.total > 0 || images.length > 0;
-  const progress = stats.total ? stats.done / stats.total : 0;
+  const toggleLabel = (tag) => setLabels((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
 
-  const discardAndClose = async () => {
+  const addImage = async () => {
     try {
-      await deleteJournalImages(removedJournalImages(images, savedImages.current));
-      onClose();
-    } catch (error) {
-      Alert.alert("Could not remove unsaved images", String(error.message || error));
+      const img = await pickJournalImage();
+      if (img) setImages((list) => [...list, img]);
+    } catch (e) {
+      Alert.alert("Could not add image", String(e.message || e));
     }
   };
 
   const close = () => {
-    if (!dirty) return discardAndClose();
+    if (!dirty && images.length === savedImages.current.length) return onClose();
     Alert.alert("Discard changes?", "Your unsaved edits will be lost.", [
       { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: discardAndClose },
+      {
+        text: "Discard",
+        style: "destructive",
+        onPress: async () => {
+          await deleteJournalImages(removedJournalImages(images, savedImages.current)).catch(() => {});
+          onClose();
+        },
+      },
     ]);
-  };
-
-  const addImage = async () => {
-    try {
-      const image = await pickJournalImage();
-      if (image) setImages((list) => [...list, image]);
-    } catch (error) {
-      Alert.alert("Could not add image", String(error.message || error));
-    }
   };
 
   const save = async () => {
     setBusy(true);
     try {
-      const cleanTodos = todos.filter((x) => x.text.trim()).map(({ text, checked }) => ({ text: text.trim(), checked }));
       await saveNote({
         ...note,
         title: title.trim(),
-        body: serializeNoteBody(body, cleanTodos),
+        body: serializeNoteBody(htmlToPlainText(body), []),
         images,
-        speaker: speaker.trim(),
-        book: linked ? verse.book : null,
-        chapter: linked ? verse.chapter : null,
-        verse: linked ? verse.verse || 1 : null,
+        isPrivate,
+        labels,
+        color: colorId,
+        book: verse ? verse.book : null,
+        chapter: verse ? verse.chapter : null,
+        verse: verse ? verse.verse || 1 : null,
       });
-      try {
-        await deleteJournalImages(removedJournalImages(savedImages.current, images));
-      } catch (error) {
-        Alert.alert("Note saved", `Some removed images could not be deleted: ${error.message || error}`);
-      }
+      await deleteJournalImages(removedJournalImages(savedImages.current, images)).catch(() => {});
       savedImages.current = images;
       onSaved();
-    } catch (error) {
-      Alert.alert("Could not save note", String(error.message || error));
+    } catch (e) {
+      Alert.alert("Could not save note", String(e.message || e));
     } finally {
       setBusy(false);
     }
   };
 
-  const doRemove = async () => {
-    setBusy(true);
-    try {
-      await deleteNote(note.id);
-      try {
-        await deleteJournalImages([...savedImages.current, ...images]);
-      } catch (error) {
-        Alert.alert("Note deleted", `Attached files could not be removed: ${error.message || error}`);
-      }
-      onSaved();
-    } catch (error) {
-      Alert.alert("Could not delete note", String(error.message || error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = () => Alert.alert("Delete this note?", "This also removes its images and can't be undone.", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: doRemove },
-  ]);
-
-  const updateTodo = (id, patch) =>
-    setTodos((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
-
-  const addTodoAfter = (id) => {
-    const item = newTodo();
-    setTodos((list) => {
-      const i = id ? list.findIndex((x) => x.id === id) : list.length - 1;
-      const next = [...list];
-      next.splice(i + 1, 0, item);
-      return next;
-    });
-    setTimeout(() => todoRefs.current[item.id]?.focus(), 50);
-  };
-
-  const insertVerse = (item) => {
-    setVerse({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
-    if (item.text) {
-      const ref = escapeHtmlText(formatRef(item.book, item.chapter, item.verse));
-      const quote = `<blockquote><p><strong>${ref}</strong> — ${escapeHtmlText(item.text)}</p></blockquote>`;
-      setBody((prev) => `${toEditorHtml(prev)}${prev ? "<br>" : ""}${quote}`);
-      setEditorResetKey((k) => k + 1);
-    }
-  };
+  const remove = () =>
+    Alert.alert("Delete this note?", "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteNote(note.id);
+            await deleteJournalImages([...savedImages.current, ...images]).catch(() => {});
+            onSaved();
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
 
   return (
     <>
-      <Sheet visible={visible} onClose={close} title={note.id ? "Edit note" : "New note"}>
-        <View style={{ gap: space.md, paddingBottom: space.md }}>
-          {/* Writing header */}
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flex: 1 }}>
-              <BText variant="caption" soft>{note.id ? "YOUR PERSONAL NOTES" : "CAPTURE A THOUGHT"}</BText>
-              <BText weight="semibold" style={{ marginTop: 3 }}>{note.id ? "Make this note meaningful." : "Start with what's on your mind."}</BText>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: dirty ? `${t.accent}18` : "transparent", borderWidth: 1, borderColor: dirty ? t.accent : t.inkSoft }}>
-              <Ionicons name={dirty ? "cloud-upload-outline" : "checkmark-circle-outline"} size={14} color={dirty ? t.accent : t.inkSoft} />
-              <BText variant="caption" style={{ color: dirty ? t.accent : t.inkSoft }}>{dirty ? "Unsaved" : "Saved"}</BText>
-            </View>
+      <Sheet visible={visible} onClose={close} title="Note">
+        <View style={{ gap: space.md, paddingBottom: space.lg }}>
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: space.sm }}>
+            {note.id ? <Button small variant="ghost" label="Delete" onPress={remove} disabled={busy} /> : null}
+            <Button small label={busy ? "Saving..." : "Save"} onPress={save} disabled={!canSave || busy} loading={busy} />
           </View>
 
-          {/* Title */}
-          <View>
-            <BText variant="caption" soft style={{ marginBottom: 7 }}>NOTE TITLE</BText>
-            <Field
-              placeholder="Give your note a title..."
+          <View style={{ borderRadius: radius.md, backgroundColor: t.surfaceAlt, padding: space.md, gap: space.xs }}>
+            <TextInput
               value={title}
               onChangeText={setTitle}
-              style={{ marginBottom: 0 }}
+              placeholder="Title (optional)"
+              placeholderTextColor={t.inkSoft}
+              style={{ color: t.ink, fontSize: 16, fontWeight: "600" }}
+            />
+            <RichEditorBox
+              value={body}
+              onChangeText={setBody}
+              images={images}
+              onAddImage={addImage}
+              onRemoveImage={(i) => setImages((list) => list.filter((_, idx) => idx !== i))}
+              placeholder="What would you like to say?"
+              minHeight={110}
             />
           </View>
 
-          {/* Context and metadata */}
-          <View style={{ gap: space.sm }}>
-            <SectionHeading icon="bookmark-outline" title="Note details" detail="Optional" />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
-              <Chip
-                icon="book-outline"
-                active={!!linked}
-                label={linked ? formatRef(verse.book, verse.chapter, verse.verse) : "Link a Bible verse"}
-                onPress={() => setVerseOpen(true)}
-                onClear={linked ? () => setVerse(null) : undefined}
-              />
-              {showSpeaker ? null : (
-                <Chip icon="person-add-outline" label="Add speaker" onPress={() => setShowSpeaker(true)} />
-              )}
-            </View>
-            {showSpeaker ? (
-              <View style={{ gap: 6 }}>
-                <BText variant="caption" soft>SPEAKER / PREACHER</BText>
-                <Field
-                  placeholder="Who shared this message?"
-                  value={speaker}
-                  onChangeText={setSpeaker}
-                  style={{ marginBottom: 0 }}
-                />
-              </View>
-            ) : null}
-          </View>
+          <Pressable
+            onPress={() => setIsPrivate((v) => !v)}
+            style={{
+              alignSelf: "flex-start",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              borderRadius: radius.pill,
+              backgroundColor: t.surfaceAlt,
+            }}
+          >
+            <Ionicons name={isPrivate ? "lock-closed" : "lock-open-outline"} size={14} color={t.ink} />
+            <BText variant="caption">{isPrivate ? "Private" : "Shared"}</BText>
+          </Pressable>
 
-          {/* Main editor */}
-          <View style={{ gap: space.sm }}>
-            <SectionHeading icon="create-outline" title="Your thoughts" detail="Write freely" />
-            <View style={{ borderWidth: 1, borderColor: t.inkSoft, borderRadius: 14, padding: 10 }}>
-              <RichEditorBox
-                value={body}
-                resetKey={editorResetKey}
-                onChangeText={setBody}
-                images={images}
-                onAddImage={addImage}
-                onRemoveImage={(i) => setImages((list) => list.filter((_, idx) => idx !== i))}
-                onOpenVerseHelper={() => setVerseOpen(true)}
-                placeholder="What stood out to you? Write your reflections, questions, or how you can apply this..."
-                minHeight={220}
-              />
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Ionicons name="text-outline" size={14} color={t.inkSoft} />
-                <BText variant="caption" soft>{stats.words} {stats.words === 1 ? "word" : "words"}</BText>
-                <BText variant="caption" soft>·</BText>
-                <BText variant="caption" soft>{images.length} {images.length === 1 ? "attachment" : "attachments"}</BText>
+          {verse ? (
+            <View style={{ borderRadius: radius.md, backgroundColor: t.accentSoft, padding: space.md, gap: 4 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <BText variant="label" color={t.accent}>{formatRef(verse.book, verse.chapter, verse.verse)}</BText>
+                <Pressable onPress={() => { setVerse(null); setVerseText(""); }} hitSlop={8}>
+                  <Ionicons name="close" size={16} color={t.inkSoft} />
+                </Pressable>
               </View>
-              <BText variant="caption" soft>Changes are saved when you tap Save</BText>
+              {verseText ? <BText variant="caption" style={{ color: t.ink }}>{verseText}</BText> : null}
             </View>
-          </View>
+          ) : (
+            <Pressable onPress={() => setVerseOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Ionicons name="add-circle-outline" size={20} color={t.ink} />
+              <BText>Add Verse</BText>
+            </Pressable>
+          )}
 
-          {/* Action items */}
-          <View style={{ borderWidth: 1, borderColor: t.inkSoft, borderRadius: 14, padding: 14, gap: space.sm }}>
-            <SectionHeading
-              icon="checkbox-outline"
-              title="Action items"
-              detail={stats.total ? `${stats.done}/${stats.total} complete` : "Turn insights into action"}
-              action={<Pressable onPress={() => addTodoAfter(null)} accessibilityRole="button" accessibilityLabel="Add action item" hitSlop={8} style={{ padding: 4 }}><Ionicons name="add-circle-outline" size={22} color={t.accent} /></Pressable>}
-            />
-            {stats.total > 0 ? (
-              <View style={{ height: 5, borderRadius: 99, backgroundColor: t.inkSoft, overflow: "hidden" }}>
-                <View style={{ height: 5, width: `${progress * 100}%`, borderRadius: 99, backgroundColor: t.accent }} />
-              </View>
-            ) : null}
-            {todos.length === 0 ? (
-              <Pressable onPress={() => addTodoAfter(null)} style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 7 }}>
-                <Ionicons name="add-circle-outline" size={19} color={t.accent} />
-                <BText variant="caption" style={{ color: t.inkSoft }}>Add a reminder, takeaway, or next step</BText>
-              </Pressable>
-            ) : null}
-            {todos.map((todo) => (
-              <View key={todo.id} style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 42 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {LABELS.map((tag) => {
+              const active = labels.includes(tag);
+              return (
                 <Pressable
-                  onPress={() => updateTodo(todo.id, { checked: !todo.checked })}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: todo.checked }}
-                  hitSlop={8}
+                  key={tag}
+                  onPress={() => toggleLabel(tag)}
                   style={{
-                    width: 23, height: 23, borderRadius: 7, borderWidth: 1.5,
-                    borderColor: todo.checked ? t.accent : t.inkSoft,
-                    backgroundColor: todo.checked ? t.accent : "transparent",
-                    alignItems: "center", justifyContent: "center",
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: radius.pill,
+                    borderWidth: 1,
+                    borderColor: active ? t.accent : t.line,
+                    backgroundColor: active ? t.accentSoft : "transparent",
                   }}
                 >
-                  {todo.checked ? <Ionicons name="checkmark" size={15} color={t.onAccent} /> : null}
+                  <BText variant="caption" style={{ color: active ? t.accent : t.ink }}>{tag}</BText>
                 </Pressable>
-                <TextInput
-                  ref={(r) => { todoRefs.current[todo.id] = r; }}
-                  value={todo.text}
-                  onChangeText={(text) => updateTodo(todo.id, { text })}
-                  placeholder="Write an action item..."
-                  placeholderTextColor={t.inkSoft}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => todo.text.trim() && addTodoAfter(todo.id)}
-                  style={{
-                    flex: 1, color: todo.checked ? t.inkSoft : t.ink, fontSize: 15,
-                    textDecorationLine: todo.checked ? "line-through" : "none",
-                    paddingVertical: 8,
-                  }}
-                />
-                <IconButton icon="close" label="Remove checklist item" size={18}
-                  onPress={() => setTodos((list) => list.filter((x) => x.id !== todo.id))} />
-              </View>
-            ))}
-            {todos.length > 0 ? (
-              <Button small variant="ghost" icon="add-circle-outline" label="Add another item" onPress={() => addTodoAfter(null)} style={{ alignSelf: "flex-start" }} />
-            ) : null}
-          </View>
+              );
+            })}
+          </ScrollView>
 
-          {/* Save controls */}
-          <View style={{ gap: space.sm, paddingTop: space.xs }}>
-            <Button
-              label={busy ? "Saving..." : dirty ? "Save note" : "Up to date"}
-              icon="checkmark-circle-outline"
-              onPress={save}
-              disabled={!canSave || busy || (!dirty && !!note.id)}
-              loading={busy}
-              style={{ width: "100%" }}
-            />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              {note.id ? <Button small variant="ghost" icon="trash-outline" label="Delete note" onPress={remove} disabled={busy} /> : <View />}
-              <Pressable onPress={close} disabled={busy} hitSlop={8} style={{ padding: 8 }}>
-                <BText variant="caption" soft>Close editor</BText>
-              </Pressable>
-            </View>
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <Pressable
+              onPress={() => setColorId(null)}
+              style={{ width: 32, height: 32, borderRadius: 16, borderWidth: colorId === null ? 2 : 1, borderColor: colorId === null ? t.ink : t.line, alignItems: "center", justifyContent: "center" }}
+            >
+              <Ionicons name="ban-outline" size={15} color={t.inkSoft} />
+            </Pressable>
+            {HIGHLIGHTS.map((s) => (
+              <Pressable
+                key={s.id}
+                onPress={() => setColorId(s.id)}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: highlightFill(s.id, t.mode), borderWidth: colorId === s.id ? 2.5 : 0, borderColor: t.ink }}
+              />
+            ))}
+          </ScrollView>
         </View>
       </Sheet>
 
@@ -380,7 +244,10 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
         visible={verseOpen}
         version={version}
         onClose={() => setVerseOpen(false)}
-        onSelectVerse={insertVerse}
+        onSelectVerse={(item) => {
+          setVerse({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+          setVerseText(item.text || "");
+        }}
       />
     </>
   );

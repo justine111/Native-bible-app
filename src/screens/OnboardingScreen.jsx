@@ -313,8 +313,8 @@ function WelcomeSlide({ width, index, scrollX }) {
               left: 0,
               right: 0,
               bottom: 0,
-              width: "100%",
-              height: "100%",
+              width: "120%",
+              height: "125%",
             }}
           />
           <View

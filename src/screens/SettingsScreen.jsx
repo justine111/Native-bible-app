@@ -4,6 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Speech from "expo-speech";
+import { BookOpen, Database, LayoutGrid, Monitor, Moon, Sun } from "lucide-react-native";
 import Ionicons from "../beui/Icon";
 import { shareUserBackup } from "../services/backup";
 import { cancelReadingReminder, scheduleReadingReminder } from "../services/reminders";
@@ -402,10 +403,10 @@ export default function SettingsScreen() {
         <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
           <BText variant="display">Settings</BText>
           <Tabs value={activeTab} onValueChange={setActiveTab} variant="segment">
-            <TabsList stretch>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="versions">Versions</TabsTrigger>
-              <TabsTrigger value="data">Backup & Data</TabsTrigger>
+            <TabsList className="w-full" stretch>
+              <TabsTrigger value="all" icon={LayoutGrid}>All</TabsTrigger>
+              <TabsTrigger value="versions" icon={BookOpen}>Versions</TabsTrigger>
+              <TabsTrigger value="data" icon={Database}>Backup & Data</TabsTrigger>
             </TabsList>
           </Tabs>
         </View>
@@ -460,10 +461,10 @@ export default function SettingsScreen() {
             <GroupCard title="Appearance" subtitle="Theme">
               <View style={{ padding: space.md }}>
                 <Tabs value={s.themeMode} onValueChange={s.setThemeMode} variant="segment">
-                  <TabsList stretch>
-                    <TabsTrigger value="system">System</TabsTrigger>
-                    <TabsTrigger value="light">Light</TabsTrigger>
-                    <TabsTrigger value="dark">Dark</TabsTrigger>
+                  <TabsList className="w-full" stretch>
+                    <TabsTrigger value="system" icon={Monitor}>System</TabsTrigger>
+                    <TabsTrigger value="light" icon={Sun}>Light</TabsTrigger>
+                    <TabsTrigger value="dark" icon={Moon}>Dark</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </View>

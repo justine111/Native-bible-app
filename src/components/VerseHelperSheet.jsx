@@ -14,6 +14,36 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
   const [results, setResults] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [referencePreview, setReferencePreview] = useState(null);
+  const [referenceLoading, setReferenceLoading] = useState(false);
+
+  useEffect(() => {
+    const parsed = parseReference(query);
+    if (!visible || mode !== "ref" || !parsed?.verse) {
+      setReferencePreview(null);
+      setReferenceLoading(false);
+      return undefined;
+    }
+
+    let alive = true;
+    setReferencePreview(null);
+    setReferenceLoading(true);
+    setError("");
+    const timer = setTimeout(async () => {
+      try {
+        const text = await getVerseText(version, parsed.book, parsed.chapter, parsed.verse);
+        if (alive) setReferencePreview({ ...parsed, text });
+      } catch {
+        if (alive) setError("Could not load that verse. Please try again.");
+      } finally {
+        if (alive) setReferenceLoading(false);
+      }
+    }, 220);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [visible, mode, query, version]);
 
   useEffect(() => {
     if (!visible || mode !== "search") return undefined;
@@ -64,6 +94,16 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
       return;
     }
     const verse = { book: parsed.book, chapter: parsed.chapter, verse: parsed.verse || 1 };
+    if (
+      referencePreview &&
+      referencePreview.book === verse.book &&
+      referencePreview.chapter === verse.chapter &&
+      referencePreview.verse === verse.verse
+    ) {
+      onSelectVerse({ ...verse, text: referencePreview.text });
+      onClose();
+      return;
+    }
     try {
       const text = await getVerseText(version, verse.book, verse.chapter, verse.verse);
       setError("");
@@ -82,7 +122,7 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
       </View>
 
       <Field
-        placeholder={mode === "ref" ? "Philippians 4:6" : "Search peace, grace, shepherd..."}
+        placeholder={mode === "ref" ? "Matthew 3:1" : "Search peace, grace, shepherd..."}
         value={query}
         onChangeText={(v) => {
           setQuery(v);
@@ -96,7 +136,41 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
       {error ? <BText variant="caption" color={t.danger} style={{ marginTop: space.xs }}>{error}</BText> : null}
 
       {mode === "ref" ? (
-        <Button label="Use verse" onPress={applyRef} style={{ marginTop: space.md }} />
+        <>
+          {referenceLoading ? (
+            <BText variant="caption" soft style={{ marginTop: space.md }}>
+              Finding passage…
+            </BText>
+          ) : null}
+          {referencePreview ? (
+            <Pressable
+              onPress={() => {
+                onSelectVerse(referencePreview);
+                onClose();
+              }}
+              style={{
+                marginTop: space.md,
+                padding: space.md,
+                borderRadius: space.md,
+                backgroundColor: t.surfaceAlt,
+                gap: space.xs,
+              }}
+            >
+              <BText variant="label" color={t.accent}>
+                {formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse)}
+              </BText>
+              <BText numberOfLines={3} variant="caption">
+                {referencePreview.text}
+              </BText>
+            </Pressable>
+          ) : null}
+          <Button
+            label={referencePreview ? `Use ${formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse)}` : "Use verse"}
+            onPress={applyRef}
+            disabled={referenceLoading}
+            style={{ marginTop: space.md }}
+          />
+        </>
       ) : (
         <>
           {loading ? <BText variant="caption" soft style={{ marginTop: space.md }}>Searching verses…</BText> : null}

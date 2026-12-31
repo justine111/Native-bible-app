@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Circle,
   CircleCheck,
+  CirclePlus,
   CirclePause,
   CirclePlay,
   Columns2,
@@ -76,6 +77,7 @@ import { useTheme } from "./theme";
 // strokeWidth can be passed to override (the tab bar does this for the active tab).
 const MAP = {
   "add": [Plus, {}],
+  "add-circle-outline": [CirclePlus, {}],
   "arrow-forward": [ArrowRight, {}],
   "ban-outline": [Ban, {}],
   "boat-outline": [Sailboat, {}],

@@ -19,7 +19,6 @@ import { formatRef } from "../data/books";
 import { deleteNote, getNote, getVerseText, saveNote } from "../db/queries";
 import { useSettings } from "../store/settings";
 import {
-  escapeHtmlText,
   htmlToPlainText,
   parseNoteBody,
   parseTags,
@@ -44,7 +43,6 @@ export default function NoteEditorScreen({ navigation, route }) {
 
   const [title, setTitle] = useState(params.title || "");
   const [text, setText] = useState("");
-  const [editorResetKey, setEditorResetKey] = useState(0);
   const [todos, setTodos] = useState([]);
   const [images, setImages] = useState([]);
   const [speaker, setSpeaker] = useState("");
@@ -60,7 +58,6 @@ export default function NoteEditorScreen({ navigation, route }) {
   const [focusTodo, setFocusTodo] = useState(null);
   const [linkSheet, setLinkSheet] = useState(false);
   const [verseHelperOpen, setVerseHelperOpen] = useState(false);
-  const [verseHelperTarget, setVerseHelperTarget] = useState("link"); // "link" | "insert"
   const [refInput, setRefInput] = useState("");
   const [refError, setRefError] = useState("");
   const tagRef = useRef(null);
@@ -78,7 +75,6 @@ export default function NoteEditorScreen({ navigation, route }) {
       const parsed = parseNoteBody(note.body);
       setTitle(note.title);
       setText(toEditorHtml(parsed.text));
-      setEditorResetKey((key) => key + 1);
       setTodos(parsed.todos);
       const noteImages = Array.isArray(note.images) ? note.images : [];
       setImages(noteImages);
@@ -178,15 +174,8 @@ export default function NoteEditorScreen({ navigation, route }) {
   const handleRemoveImage = (index) => setImages((list) => list.filter((_, i) => i !== index));
 
   const handleSelectVerseHelper = (item) => {
-    if (verseHelperTarget === "insert") {
-      const reference = escapeHtmlText(formatRef(item.book, item.chapter, item.verse));
-      const quote = `<blockquote><p><strong>${reference}</strong>${item.text ? ` — ${escapeHtmlText(item.text)}` : ""}</p></blockquote>`;
-      setText((prev) => `${toEditorHtml(prev)}${prev ? "<br>" : ""}${quote}`);
-      setEditorResetKey((key) => key + 1);
-    } else {
-      setRef({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
-      if (item.text) setRefText(item.text);
-    }
+    setRef({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+    if (item.text) setRefText(item.text);
   };
 
   const linkVerse = () => {
@@ -384,15 +373,10 @@ export default function NoteEditorScreen({ navigation, route }) {
 
           <RichEditorBox
             value={text}
-            resetKey={editorResetKey}
             onChangeText={setText}
             images={images}
             onAddImage={handleAddImage}
             onRemoveImage={handleRemoveImage}
-            onOpenVerseHelper={() => {
-              setVerseHelperTarget("insert");
-              setVerseHelperOpen(true);
-            }}
             placeholder="Start writing…"
             minHeight={150}
           />
@@ -474,10 +458,7 @@ export default function NoteEditorScreen({ navigation, route }) {
             icon="book-outline"
             label="Link a verse"
             active={!!ref}
-            onPress={() => {
-              setVerseHelperTarget("link");
-              setVerseHelperOpen(true);
-            }}
+            onPress={() => setVerseHelperOpen(true)}
           />
           <ToolbarButton icon="pricetag-outline" label="Add tag" onPress={() => tagRef.current && tagRef.current.focus()} />
         </View>
