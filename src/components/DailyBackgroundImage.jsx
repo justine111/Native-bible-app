@@ -1,15 +1,14 @@
 import React from "react";
-import { Image } from "react-native";
+import { Image, StyleSheet } from "react-native";
 
 export default function DailyBackgroundImage({ source, style, onError }) {
   return (
     <Image
       source={source}
       resizeMode="cover"
-      resizeMethod="resize"
-      resizeMultiplier={3}
+      resizeMethod="auto"
       onError={onError}
-      style={style}
+      style={[StyleSheet.absoluteFillObject, style]}
     />
   );
 }

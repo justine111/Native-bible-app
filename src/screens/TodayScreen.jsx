@@ -404,15 +404,73 @@ export default function TodayScreen({ navigation }) {
         </Section>
 
         <Section index={1} reduced={reduced}>
-          <PhotoHero
-            source={getDailyBackground()}
-            style={{ height: 300 }}
+          <View
+            style={{
+              height: 300,
+              width: "100%",
+              borderRadius: radius.lg,
+              overflow: "hidden",
+              justifyContent: "flex-end",
+              padding: space.lg,
+              gap: space.md,
+              backgroundColor: "#0A1020",
+            }}
           >
+            {/* 1. Blurred full-bleed backdrop */}
+            <Image
+              source={getDailyBackground()}
+              resizeMode="cover"
+              blurRadius={18}
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                opacity: 0.45,
+              }}
+            />
+
+            {/* 2. Uncropped foreground photo */}
+            <Image
+              source={getDailyBackground()}
+              resizeMode="cover"
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                width: "120%",
+                height: "120%",
+              }}
+            />
+
+            {/* 3. Dark scrim so white text & buttons stay readable */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: "rgba(10, 16, 32, 0.35)",
+              }}
+            />
+
+            {/* 4. Verse content */}
             <BText
               numberOfLines={7}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ color: "#FFFFFF", fontFamily: fonts.scriptureBold, fontSize: 26, lineHeight: 30, letterSpacing: -0.2 }}
+              style={{
+                color: "#FFFFFF",
+                fontFamily: fonts.scriptureBold,
+                fontSize: 26,
+                lineHeight: 30,
+                letterSpacing: -0.2,
+              }}
             >
               {verseLoading
                 ? "Preparing today\u2019s verse\u2026"
@@ -420,6 +478,7 @@ export default function TodayScreen({ navigation }) {
                   ? `Could not load today\u2019s verse: ${String(verseError.message || verseError)}`
                   : verseText || "This verse is not available in the selected offline version."}
             </BText>
+
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <BText variant="label" color="#E7ECF6">
                 {verseReference}
@@ -453,26 +512,27 @@ export default function TodayScreen({ navigation }) {
                 />
               </View>
             </View>
-          </PhotoHero>
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              top: space.md,
-              left: space.md,
-              height: 26,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 10,
-              borderRadius: radius.pill,
-              backgroundColor: "rgba(10,16,32,0.45)",
-            }}
-          >
-            {/* <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" /> */}
-            <BText variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
-              Verse of the day
-            </BText>
+
+            {/* 5. Top-left badge */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: space.md,
+                left: space.md,
+                height: 26,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 10,
+                borderRadius: radius.pill,
+                backgroundColor: "rgba(10,16,32,0.45)",
+              }}
+            >
+              <BText variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
+                Verse of the day
+              </BText>
+            </View>
           </View>
         </Section>
 

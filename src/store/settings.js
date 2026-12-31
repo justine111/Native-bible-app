@@ -27,6 +27,14 @@ export const useSettings = create(
       readingReminder: { enabled: false, hour: 8, minute: 0 },
       allowOnlineContent: false,
 
+      // Profile & future cloud-sync metadata
+      profileHandle: null,
+      avatarType: 'initials', // 'initials' | 'dicebear' | 'photo'
+      avatarStyle: 'lorelei',
+      avatarSeed: 'versea-reader',
+      avatarUri: null,
+      cloudSyncQueued: false,
+
       setVersion: (version) => set({ version }),
       setPosition: (book, chapter) => set({ position: { book, chapter } }),
       setLastStoryId: (lastStoryId) => set({ lastStoryId }),
@@ -46,11 +54,24 @@ export const useSettings = create(
       setAutoAdvance: (autoAdvance) => set({ autoAdvance }),
       setReadingReminder: (readingReminder) => set({ readingReminder }),
       setAllowOnlineContent: (allowOnlineContent) => set({ allowOnlineContent }),
+
+      setProfileMeta: (meta) =>
+        set((state) => ({
+          profileHandle:
+            meta.profileHandle !== undefined ? meta.profileHandle : state.profileHandle,
+          avatarType: meta.avatarType ?? state.avatarType,
+          avatarStyle: meta.avatarStyle ?? state.avatarStyle,
+          avatarSeed: meta.avatarSeed ?? state.avatarSeed,
+          avatarUri: meta.avatarUri !== undefined ? meta.avatarUri : state.avatarUri,
+          cloudSyncQueued:
+            meta.cloudSyncQueued !== undefined ? meta.cloudSyncQueued : state.cloudSyncQueued,
+        })),
+      setCloudSyncQueued: (cloudSyncQueued) => set({ cloudSyncQueued }),
     }),
     {
       name: 'bible-settings-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         if (!persisted || typeof persisted !== 'object') return {};
         return {
@@ -65,14 +86,15 @@ export const useSettings = create(
                   ...persisted.readingReminder,
                 }
               : { enabled: false, hour: 8, minute: 0 },
-          fontScale:
-            Number.isFinite(persisted.fontScale) ? persisted.fontScale : 1,
-          lineSpacing:
-            Number.isFinite(persisted.lineSpacing)
-              ? persisted.lineSpacing
-              : 1.62,
-          speechRate:
-            Number.isFinite(persisted.speechRate) ? persisted.speechRate : 0.95,
+          fontScale: Number.isFinite(persisted.fontScale) ? persisted.fontScale : 1,
+          lineSpacing: Number.isFinite(persisted.lineSpacing) ? persisted.lineSpacing : 1.62,
+          speechRate: Number.isFinite(persisted.speechRate) ? persisted.speechRate : 0.95,
+          profileHandle: persisted.profileHandle ?? null,
+          avatarType: persisted.avatarType ?? 'initials',
+          avatarStyle: persisted.avatarStyle ?? 'lorelei',
+          avatarSeed: persisted.avatarSeed ?? 'versea-reader',
+          avatarUri: persisted.avatarUri ?? null,
+          cloudSyncQueued: Boolean(persisted.cloudSyncQueued),
         };
       },
     }
