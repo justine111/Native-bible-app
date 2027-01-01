@@ -29,6 +29,7 @@ export function useNarration({
   book,
   chapter,
   onFinished,
+  onError,
 }) {
   const [status, setStatus] = useState('idle'); // 'idle' | 'playing' | 'paused'
   const [index, setIndex] = useState(null); // index into verses; -1 while the title is read
@@ -51,6 +52,7 @@ export function useNarration({
     book,
     chapter,
     onFinished,
+    onError,
   };
 
   const speakOptions = () => {
@@ -99,7 +101,7 @@ export function useNarration({
   }, []);
 
   const playAudio = useCallback(
-    async (startIndex, resume, withTitle) => {
+    async (startIndex, resume) => {
       const token = ++runRef.current;
       const current = live.current;
       const key = `${current.audioBibleStableId}:${current.book}:${current.chapter}`;
@@ -129,19 +131,21 @@ export function useNarration({
           indexRef.current = startIndex;
         }
         player.play();
-      } catch {
+      } catch (error) {
         if (token === runRef.current) {
-          speakFrom(startIndex, withTitle);
+          setStatus('idle');
+          setIndex(null);
+          if (live.current.onError) live.current.onError(error);
         }
       }
     },
-    [player, speakFrom]
+    [player]
   );
 
   const play = useCallback(() => {
     if (live.current.audioBibleStableId) {
-      if (status === 'paused') playAudio(indexRef.current, true, false);
-      else playAudio(0, false, true);
+      if (status === 'paused') playAudio(indexRef.current, true);
+      else playAudio(0, false);
       return;
     }
     if (!live.current.verses.length) return;
@@ -152,7 +156,7 @@ export function useNarration({
   const playFrom = useCallback(
     (verseIndex) => {
       if (live.current.audioBibleStableId) {
-        playAudio(Math.max(0, verseIndex), false, false);
+        playAudio(Math.max(0, verseIndex), false);
         return;
       }
       if (live.current.verses.length) speakFrom(Math.max(0, verseIndex), false);

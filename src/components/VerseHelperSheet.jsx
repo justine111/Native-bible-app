@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { BText, Button, Field, Sheet, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
-import { getVerseText, searchVerses } from "../db/queries";
+import { getReferencePassage, searchVerses } from "../db/queries";
 import { parseReference } from "../utils/reference";
 import { hasOfflineDownload, isOnlineVersion } from "../services/onlineBible";
 
@@ -19,7 +19,7 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
 
   useEffect(() => {
     const parsed = parseReference(query);
-    if (!visible || mode !== "ref" || !parsed?.verse) {
+    if (!visible || mode !== "ref" || !parsed) {
       setReferencePreview(null);
       setReferenceLoading(false);
       return undefined;
@@ -31,8 +31,8 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
     setError("");
     const timer = setTimeout(async () => {
       try {
-        const text = await getVerseText(version, parsed.book, parsed.chapter, parsed.verse);
-        if (alive) setReferencePreview({ ...parsed, text });
+        const passage = await getReferencePassage(version, parsed);
+        if (alive) setReferencePreview(passage);
       } catch {
         if (alive) setError("Could not load that verse. Please try again.");
       } finally {
@@ -93,24 +93,39 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
       setError("Try John 3:16 or Psalm 23:1.");
       return;
     }
-    const verse = { book: parsed.book, chapter: parsed.chapter, verse: parsed.verse || 1 };
     if (
       referencePreview &&
-      referencePreview.book === verse.book &&
-      referencePreview.chapter === verse.chapter &&
-      referencePreview.verse === verse.verse
+      referencePreview.book === parsed.book &&
+      referencePreview.chapter === parsed.chapter &&
+      referencePreview.verse === parsed.verse &&
+      referencePreview.endVerse === parsed.endVerse
     ) {
-      onSelectVerse({ ...verse, text: referencePreview.text });
+      onSelectVerse(referencePreview);
       onClose();
       return;
     }
     try {
-      const text = await getVerseText(version, verse.book, verse.chapter, verse.verse);
+      const passage = await getReferencePassage(version, parsed);
       setError("");
-      onSelectVerse({ ...verse, text });
+      onSelectVerse(passage);
       onClose();
     } catch {
       setError("Could not load that verse. Please try again.");
+    }
+  };
+
+  const selectChapter = async (item) => {
+    try {
+      const passage = await getReferencePassage(version, {
+        book: item.book,
+        chapter: item.chapter,
+        verse: null,
+        endVerse: null,
+      });
+      onSelectVerse(passage);
+      onClose();
+    } catch {
+      setError("Could not load that chapter. Please try again.");
     }
   };
 
@@ -157,7 +172,7 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
               }}
             >
               <BText variant="label" color={t.accent}>
-                {formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse)}
+                {formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse, referencePreview.endVerse)}
               </BText>
               <BText numberOfLines={3} variant="caption">
                 {referencePreview.text}
@@ -165,7 +180,7 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
             </Pressable>
           ) : null}
           <Button
-            label={referencePreview ? `Use ${formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse)}` : "Use verse"}
+            label={referencePreview ? `Use ${formatRef(referencePreview.book, referencePreview.chapter, referencePreview.verse, referencePreview.endVerse)}` : "Use passage"}
             onPress={applyRef}
             disabled={referenceLoading}
             style={{ marginTop: space.md }}
@@ -182,16 +197,19 @@ export default function VerseHelperSheet({ visible, version, onClose, onSelectVe
             keyExtractor={(item, i) => `${item.book}-${item.chapter}-${item.verse}-${i}`}
             style={{ maxHeight: 280, marginTop: space.md }}
             renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  onSelectVerse(item);
-                  onClose();
-                }}
-                style={{ paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: t.line, gap: 2 }}
-              >
-                <BText variant="label" color={t.accent}>{formatRef(item.book, item.chapter, item.verse)}</BText>
-                <BText numberOfLines={2} variant="caption" style={{ color: t.ink }}>{item.text}</BText>
-              </Pressable>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, borderBottomWidth: 1, borderBottomColor: t.line }}>
+                <Pressable
+                  onPress={() => {
+                    onSelectVerse(item);
+                    onClose();
+                  }}
+                  style={{ flex: 1, paddingVertical: space.sm, gap: 2 }}
+                >
+                  <BText variant="label" color={t.accent}>{formatRef(item.book, item.chapter, item.verse)}</BText>
+                  <BText numberOfLines={2} variant="caption" style={{ color: t.ink }}>{item.text}</BText>
+                </Pressable>
+                <Button small variant="ghost" label="Chapter" onPress={() => selectChapter(item)} />
+              </View>
             )}
           />
         </>

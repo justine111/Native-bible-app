@@ -189,6 +189,16 @@ export function findMatchingYouVersionAudioBible(audioBibles, versionInfo) {
   );
 }
 
+export function findDefaultYouVersionAudioBible(audioBibles) {
+  return (
+    audioBibles.find(
+      (bible) =>
+        !bible.dramatized &&
+        normalizedText(bible.title).includes('bereanstandard')
+    ) || null
+  );
+}
+
 export async function getYouVersionAudioBibleId(stableId) {
     if (!stableId) throw new Error('Invalid YouVersion audio Bible.');
     if (audioBibleIdCache.has(stableId)) return audioBibleIdCache.get(stableId);

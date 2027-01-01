@@ -134,6 +134,11 @@ function ChapterFooter({ book, chapter, onGo, copyright, backgroundColor, inkCol
   );
 }
 
+function touchPageY(event) {
+  const touch = event.nativeEvent.touches?.[0];
+  return touch?.pageY ?? event.nativeEvent.pageY;
+}
+
 export default function ChapterView({
   book,
   chapter,
@@ -254,7 +259,8 @@ export default function ChapterView({
   const startRangeTouch = useCallback((event) => {
     suppressVersePress.current = false;
     if (paragraphMode) return;
-    const startY = event.nativeEvent.pageY;
+    const startY = touchPageY(event);
+    if (!Number.isFinite(startY)) return;
     if (verseAtY(startY, false) == null) return;
 
     rangeTouch.current = { startY, selecting: false };
@@ -278,7 +284,8 @@ export default function ChapterView({
       return;
     }
 
-    const pageY = event.nativeEvent.pageY;
+    const pageY = touchPageY(event);
+    if (!Number.isFinite(pageY)) return;
     if (!touch.selecting) {
       if (Math.abs(pageY - touch.startY) > 12) {
         if (longPressTimer.current) clearTimeout(longPressTimer.current);
@@ -410,6 +417,10 @@ export default function ChapterView({
       onTouchMoveCapture={moveRangeTouch}
       onTouchEndCapture={endRangeTouch}
       onTouchCancelCapture={cancelRangeTouch}
+      onMoveShouldSetResponderCapture={() => Boolean(rangeTouch.current?.selecting)}
+      onResponderMove={moveRangeTouch}
+      onResponderRelease={endRangeTouch}
+      onResponderTerminate={cancelRangeTouch}
       style={{ flex: 1, backgroundColor: readingColors.background }}
     >
       <FlatList

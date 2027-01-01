@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import Ionicons from "../beui/Icon";
 import { BText, Button, HIGHLIGHTS, Sheet, highlightFill, radius, space, useTheme } from "../beui";
+import { AppAlert as Alert } from "../services/appDialog";
 import { formatRef } from "../data/books";
-import { deleteNote, getVerseText, saveNote } from "../db/queries";
+import { deleteNote, getReferencePassage, saveNote } from "../db/queries";
 import { useSettings } from "../store/settings";
-import VerseHelperSheet from "../components/VerseHelperSheet";
-import RichEditorBox from "../components/RichEditorBox";
+import VerseHelperSheet from "./VerseHelperSheet";
+import RichEditorBox from "./RichEditorBox";
 import { deleteJournalImages, pickJournalImage, removedJournalImages } from "../services/journalImages";
 import { htmlToPlainText, parseNoteBody, serializeNoteBody } from "../utils/noteText";
 
@@ -29,15 +30,16 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
 
   const savedImages = useRef([]);
   const initial = useRef("");
-
-  const noteKey = note ? `${note.id || "new"}:${note.book || ""}:${note.chapter || ""}:${note.verse || ""}` : "none";
   const snap = (s) => JSON.stringify(s);
+  const noteKey = note ? `${note.id || "new"}:${note.book || ""}:${note.chapter || ""}:${note.verse || ""}:${note.end_verse || ""}` : "none";
 
   useEffect(() => {
     if (!visible || !note) return;
     const parsed = parseNoteBody(note.body || "");
     const noteImages = Array.isArray(note.images) ? note.images : [];
-    const initVerse = note.book && note.chapter ? { book: note.book, chapter: note.chapter, verse: note.verse || 1 } : null;
+    const initVerse = note.book && note.chapter
+      ? { book: note.book, chapter: note.chapter, verse: note.verse ?? null, endVerse: note.end_verse ?? null }
+      : null;
     const initLabels = Array.isArray(note.labels) ? note.labels : [];
     const initColor = note.color || null;
 
@@ -50,22 +52,20 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
     setVerseText("");
     setImages(noteImages);
     savedImages.current = noteImages;
-
     initial.current = snap({ title: note.title || "", body: parsed.text || "", isPrivate: note.isPrivate ?? true, labels: initLabels, colorId: initColor, verse: initVerse });
   }, [noteKey, visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!verse) return setVerseText("");
     let alive = true;
-    getVerseText(version, verse.book, verse.chapter, verse.verse)
-      .then((txt) => alive && txt && setVerseText(txt))
+    getReferencePassage(version, verse)
+      .then((p) => alive && p?.text && setVerseText(p.text))
       .catch(() => {});
     return () => { alive = false; };
   }, [verse, version]);
 
   const dirty = snap({ title, body, isPrivate, labels, colorId, verse }) !== initial.current;
   const canSave = useMemo(() => Boolean(title.trim() || body.trim() || verse || images.length), [title, body, verse, images.length]);
-
   if (!note) return null;
 
   const toggleLabel = (tag) => setLabels((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
@@ -107,7 +107,8 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
         color: colorId,
         book: verse ? verse.book : null,
         chapter: verse ? verse.chapter : null,
-        verse: verse ? verse.verse || 1 : null,
+        verse: verse ? verse.verse ?? null : null,
+        endVerse: verse ? verse.endVerse : null,
       });
       await deleteJournalImages(removedJournalImages(savedImages.current, images)).catch(() => {});
       savedImages.current = images;
@@ -142,9 +143,18 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
     <>
       <Sheet visible={visible} onClose={close} title="Note">
         <View style={{ gap: space.md, paddingBottom: space.lg }}>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: space.sm }}>
-            {note.id ? <Button small variant="ghost" label="Delete" onPress={remove} disabled={busy} /> : null}
-            <Button small label={busy ? "Saving..." : "Save"} onPress={save} disabled={!canSave || busy} loading={busy} />
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Pressable
+              onPress={() => setIsPrivate((v) => !v)}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: t.surfaceAlt }}
+            >
+              <Ionicons name={isPrivate ? "lock-closed" : "lock-open-outline"} size={14} color={t.ink} />
+              <BText variant="caption">{isPrivate ? "Private" : "Shared"}</BText>
+            </Pressable>
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              {note.id ? <Button small variant="ghost" label="Delete" onPress={remove} disabled={busy} /> : null}
+              <Button small label={busy ? "Saving..." : "Save"} onPress={save} disabled={!canSave || busy} loading={busy} />
+            </View>
           </View>
 
           <View style={{ borderRadius: radius.md, backgroundColor: t.surfaceAlt, padding: space.md, gap: space.xs }}>
@@ -161,44 +171,22 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
               images={images}
               onAddImage={addImage}
               onRemoveImage={(i) => setImages((list) => list.filter((_, idx) => idx !== i))}
-              placeholder="What would you like to say?"
+              onOpenVerseHelper={() => setVerseOpen(true)}
               minHeight={110}
             />
           </View>
 
-          <Pressable
-            onPress={() => setIsPrivate((v) => !v)}
-            style={{
-              alignSelf: "flex-start",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 7,
-              borderRadius: radius.pill,
-              backgroundColor: t.surfaceAlt,
-            }}
-          >
-            <Ionicons name={isPrivate ? "lock-closed" : "lock-open-outline"} size={14} color={t.ink} />
-            <BText variant="caption">{isPrivate ? "Private" : "Shared"}</BText>
-          </Pressable>
-
           {verse ? (
-            <View style={{ borderRadius: radius.md, backgroundColor: t.accentSoft, padding: space.md, gap: 4 }}>
+            <View style={{ borderRadius: radius.md, backgroundColor: t.accentSoft, borderLeftWidth: 3, borderLeftColor: t.accent, padding: space.md, gap: 4 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <BText variant="label" color={t.accent}>{formatRef(verse.book, verse.chapter, verse.verse)}</BText>
+                <BText variant="label" color={t.accent}>{formatRef(verse.book, verse.chapter, verse.verse, verse.endVerse)}</BText>
                 <Pressable onPress={() => { setVerse(null); setVerseText(""); }} hitSlop={8}>
                   <Ionicons name="close" size={16} color={t.inkSoft} />
                 </Pressable>
               </View>
               {verseText ? <BText variant="caption" style={{ color: t.ink }}>{verseText}</BText> : null}
             </View>
-          ) : (
-            <Pressable onPress={() => setVerseOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Ionicons name="add-circle-outline" size={20} color={t.ink} />
-              <BText>Add Verse</BText>
-            </Pressable>
-          )}
+          ) : null}
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {LABELS.map((tag) => {
@@ -245,7 +233,7 @@ export default function NoteEditorSheet({ visible, note, onClose, onSaved }) {
         version={version}
         onClose={() => setVerseOpen(false)}
         onSelectVerse={(item) => {
-          setVerse({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+          setVerse({ book: item.book, chapter: item.chapter, verse: item.verse, endVerse: item.endVerse });
           setVerseText(item.text || "");
         }}
       />

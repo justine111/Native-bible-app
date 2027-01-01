@@ -150,6 +150,15 @@ const MIGRATIONS = [
       ]);
     },
   },
+  {
+    version: 5,
+    name: 'add-note-passage-end-verse',
+    async up(db) {
+      await ensureColumns(db, 'notes', [
+        ['end_verse', 'INTEGER'],
+      ]);
+    },
+  },
 ];
 
 async function ensureColumns(db, table, columns) {

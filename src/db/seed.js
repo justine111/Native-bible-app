@@ -252,39 +252,62 @@ export async function downloadOnlineVersion(version, onProgress) {
   }
   const db = await getDb();
   const stagingId = `${version.id}#download`;
-  const totalChapters = BOOKS.reduce((total, book) => total + book.chapters, 0);
+  const chapters = BOOKS.flatMap((book) =>
+    Array.from({ length: book.chapters }, (_, index) => ({
+      book,
+      chapter: index + 1,
+    }))
+  );
+  const totalChapters = chapters.length;
   let completedChapters = 0;
+  let nextChapter = 0;
+  let downloadError = null;
+  let writeQueue = Promise.resolve();
   let attribution = '';
 
   await db.runAsync('DELETE FROM verses WHERE tr = ?', [stagingId]);
   const statement = await db.prepareAsync(
     'INSERT INTO verses (tr, book, chapter, verse, text) VALUES (?, ?, ?, ?, ?)'
   );
+  const insertVerse = (values) => {
+    const pending = writeQueue.then(() => statement.executeAsync(values));
+    writeQueue = pending;
+    return pending;
+  };
   try {
-    for (const book of BOOKS) {
-      for (let chapter = 1; chapter <= book.chapters; chapter += 1) {
-        const result = await getOnlineChapter(version.id, book.id, chapter, { forceRemote: true });
-        if (!Array.isArray(result.verses) || !result.verses.length) {
-          throw new Error(`The provider returned no verses for ${book.name} ${chapter}.`);
-        }
-        if (!attribution) attribution = result.attribution || '';
-        for (const verse of result.verses) {
-          if (!Number.isInteger(verse.verse) || typeof verse.text !== 'string') {
-            throw new Error(`The provider returned invalid verse data for ${book.name} ${chapter}.`);
+    const downloadWorker = async () => {
+      try {
+        while (!downloadError && nextChapter < chapters.length) {
+          const { book, chapter } = chapters[nextChapter];
+          nextChapter += 1;
+          const result = await getOnlineChapter(version.id, book.id, chapter, { forceRemote: true });
+          if (!Array.isArray(result.verses) || !result.verses.length) {
+            throw new Error(`The provider returned no verses for ${book.name} ${chapter}.`);
           }
-          await statement.executeAsync([
-            stagingId,
-            book.id,
-            chapter,
-            verse.verse,
-            verse.text,
-          ]);
+          if (!attribution) attribution = result.attribution || '';
+          for (const verse of result.verses) {
+            if (!Number.isInteger(verse.verse) || typeof verse.text !== 'string') {
+              throw new Error(`The provider returned invalid verse data for ${book.name} ${chapter}.`);
+            }
+            await insertVerse([
+              stagingId,
+              book.id,
+              chapter,
+              verse.verse,
+              verse.text,
+            ]);
+          }
+          completedChapters += 1;
+          if (onProgress) onProgress(completedChapters / totalChapters);
         }
-        completedChapters += 1;
-        if (onProgress) onProgress(completedChapters / totalChapters);
-        await tick();
+      } catch (error) {
+        if (!downloadError) downloadError = error;
       }
-    }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(3, totalChapters) }, () => downloadWorker())
+    );
+    if (downloadError) throw downloadError;
     if (!attribution) throw new Error('The provider did not return a copyright attribution.');
     await db.withTransactionAsync(async () => {
       await db.runAsync('DELETE FROM verses WHERE tr = ?', [version.id]);

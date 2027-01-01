@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { AppAlert as Alert } from "./appDialog";
 import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 

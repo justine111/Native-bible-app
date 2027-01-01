@@ -1,5 +1,55 @@
 // Accepts a YouTube link, a bare YouTube ID, a BibleProject video URL/embed,
 // or a direct video file URL.
+function isPlayableVideoUrl(value) {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      /\.(mp4|m4v|mov|m3u8)$/i.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function decodeVideoUrl(value) {
+  return value.replace(/\\\//g, "/").replace(/&amp;/g, "&");
+}
+
+export function parseBibleProjectVideoUrl(html) {
+  const scripts = html.matchAll(
+    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+  );
+
+  for (const [, json] of scripts) {
+    try {
+      const data = JSON.parse(json);
+      const records = Array.isArray(data) ? data : data["@graph"] || [data];
+      const video = records.find(
+        (record) =>
+          record &&
+          (record["@type"] === "VideoObject" ||
+            (Array.isArray(record["@type"]) && record["@type"].includes("VideoObject")))
+      );
+      if (typeof video?.contentUrl === "string" && isPlayableVideoUrl(video.contentUrl)) {
+        return decodeVideoUrl(video.contentUrl);
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  const sourceTag = html.match(/<(?:source|video)\b[^>]*\bsrc=["']([^"']+)["']/i);
+  const fullVideoLink = html.match(
+    /<a\b[^>]*\bhref=["']([^"']+\.(?:mp4|m4v|mov|m3u8)(?:\?[^"']*)?)["'][^>]*>\s*Full Video\s*<\/a>/i
+  );
+  const candidate = sourceTag?.[1] || fullVideoLink?.[1];
+  if (!candidate) return null;
+
+  const decoded = decodeVideoUrl(candidate);
+  return isPlayableVideoUrl(decoded) ? decoded : null;
+}
+
 export function parseVideoSource(input) {
   const s = (input || '').trim();
   if (!s) return null;

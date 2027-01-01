@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, LayoutAnimation, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { LayoutAnimation, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "../beui/Icon";
 import {
@@ -30,12 +30,13 @@ import { useSleepTimer } from "../hooks/useSleepTimer";
 import { useVersionLoader } from "../hooks/useVersionLoader";
 import { useVersions } from "../hooks/useVersions";
 import {
-  findMatchingYouVersionAudioBible,
+  findDefaultYouVersionAudioBible,
   isYouVersionConfigured,
   listYouVersionAudioBibles,
 } from "../services/youversion";
 import { useSettings } from "../store/settings";
 import { useMiniPlayer } from "../store/miniPlayer";
+import { AppAlert as Alert } from "../services/appDialog";
 
 export default function ReadScreen({ navigation, route }) {
   const t = useTheme();
@@ -85,6 +86,7 @@ export default function ReadScreen({ navigation, route }) {
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [popover, setPopover] = useState(null);
   const [audioBibles, setAudioBibles] = useState([]);
+  const preferredAudioBible = findDefaultYouVersionAudioBible(audioBibles);
   const autoPlayRef = useRef(false);
   const bookPlaylistRef = useRef(null);
   const versionPickerMaxHeight = Math.min(window.height * 0.72, 620);
@@ -92,15 +94,14 @@ export default function ReadScreen({ navigation, route }) {
   const versionInfo = versions.find((v) => v.id === version);
   const versionAbbr = versionInfo ? versionInfo.abbr : version.toUpperCase();
   const title = `${getBook(book).name}, chapter ${chapter}`;
-  const matchedAudioBible = useMemo(
-    () =>
-      narrationMode === "auto" &&
-      allowOnlineContent &&
-      isYouVersionConfigured()
-        ? findMatchingYouVersionAudioBible(audioBibles, versionInfo)
-        : null,
-    [allowOnlineContent, audioBibles, narrationMode, versionInfo],
-  );
+  const selectedAudioBible =
+    audioBibles.find((bible) => bible.stableId === audioBibleStableId) ||
+    preferredAudioBible;
+  const usesOnlineNarration =
+    narrationMode !== "manual" || narrationSource === "youversion";
+  const narrationAvailable =
+    !usesOnlineNarration ||
+    (allowOnlineContent && isYouVersionConfigured() && Boolean(selectedAudioBible?.stableId));
 
   useEffect(() => {
     let alive = true;
@@ -177,14 +178,12 @@ export default function ReadScreen({ navigation, route }) {
         ? voiceLanguage || versionInfo?.language
         : versionInfo?.language,
     audioBibleStableId:
-      narrationMode === "auto"
-        ? matchedAudioBible?.stableId || null
-        : narrationSource === "youversion"
-          ? audioBibleStableId
-          : null,
+      usesOnlineNarration ? selectedAudioBible?.stableId || null : null,
     book,
     chapter,
     onFinished: handleFinished,
+    onError: (error) =>
+      Alert.alert("Audio unavailable", String(error.message || error)),
   });
   const [timerVisible, setTimerVisible] = useState(false);
   const sleepTimer = useSleepTimer(narration.stop);
@@ -218,9 +217,9 @@ export default function ReadScreen({ navigation, route }) {
   useEffect(() => {
     if (autoPlayRef.current && !data.loading && data.verses.length) {
       autoPlayRef.current = false;
-      narration.play();
+      if (narrationAvailable) narration.play();
     }
-  }, [data.loading, data.verses, narration.play]);
+  }, [data.loading, data.verses, narration.play, narrationAvailable]);
 
   useEffect(() => {
     if (versionSheet) refreshVersions();
@@ -335,7 +334,10 @@ export default function ReadScreen({ navigation, route }) {
         icon="headset-outline"
         label={narration.status === "idle" ? "Listen to this chapter" : "Listening"}
         active={narration.status !== "idle"}
-        disabled={!data.verses.length}
+        disabled={
+          !data.verses.length ||
+          (narration.status === "idle" && !narrationAvailable)
+        }
         onPress={() => (narration.status === "idle" ? narration.play() : undefined)}
       />
       <IconButton icon="search-outline" label="Search Scripture" onPress={() => navigation.navigate("Search")} />
@@ -543,14 +545,15 @@ export default function ReadScreen({ navigation, route }) {
             book: target.book,
             chapter: target.chapter,
             verse: target.verse,
+            endVerse: target.endVerse,
           });
           closeVerseActions();
         }}
-        onListen={() => {
+        onListen={narrationAvailable ? () => {
           const i = data.verses.findIndex((v) => v.verse === target.verse);
           narration.playFrom(i);
           closeVerseActions();
-        }}
+        } : undefined}
         onCreateImage={() => {
           navigation.navigate("VerseCard", {
             book: target.book,

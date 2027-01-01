@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Image, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -37,10 +37,15 @@ import {
 import { useVersions } from "../hooks/useVersions";
 import { canDownloadOnlineVersion, isOnlineVersion } from "../services/onlineBible";
 import { getUserProfile, saveUserProfile } from "../services/onboarding";
-import { isYouVersionConfigured, listYouVersionAudioBibles } from "../services/youversion";
+import {
+  findDefaultYouVersionAudioBible,
+  isYouVersionConfigured,
+  listYouVersionAudioBibles,
+} from "../services/youversion";
 import { useSettings } from "../store/settings";
 import { resolveNarrationVoiceOptions } from "../data/narrationVoices";
 import { DICEBEAR_STYLES, buildDiceBearAvatarUrl } from "./OnboardingScreen";
+import { AppAlert as Alert } from "../services/appDialog";
 
 const RATES = [
   [0.75, "Slow"],
@@ -193,14 +198,15 @@ export default function SettingsScreen() {
   }, []);
 
   const voiceOptions = useMemo(() => resolveNarrationVoiceOptions(voices), [voices]);
-  const selectedAudioBible = audioBibles.find((bible) => bible.stableId === s.audioBibleStableId);
+  const defaultAudioBible = findDefaultYouVersionAudioBible(audioBibles);
+  const selectedAudioBible =
+    audioBibles.find((bible) => bible.stableId === s.audioBibleStableId) ||
+    defaultAudioBible;
   const currentVoice =
-    s.narrationMode === "auto"
-      ? { label: "Automatic", subtitle: "Match the selected Bible version" }
-      : s.narrationSource === "youversion"
+    s.narrationMode !== "manual" || s.narrationSource === "youversion"
       ? selectedAudioBible
-        ? { label: selectedAudioBible.title, subtitle: "YouVersion audio Bible" }
-        : { label: "YouVersion audio Bible", subtitle: "Choose a recording" }
+        ? { label: selectedAudioBible.title, subtitle: "Streams over the internet" }
+        : { label: "Berean Standard Audio Bible", subtitle: "Allow online content to load the recording" }
       : voiceOptions.find((option) => option.id === s.voiceProfileId) ||
         voiceOptions.find((option) => option.voice?.identifier === s.voiceId) ||
         voiceOptions[0];
@@ -588,7 +594,7 @@ export default function SettingsScreen() {
               />
             </GroupCard>
 
-            <GroupCard title="Audio & Reminders" subtitle={currentVoice?.label}>
+            <GroupCard title="Audio & Reminders">
               <Row
                 title="Narration voice"
                 subtitle={currentVoice?.subtitle || "Device TTS"}
@@ -878,14 +884,6 @@ export default function SettingsScreen() {
       {/* Voice Sheet */}
       <Sheet visible={voiceSheet} onClose={() => setVoiceSheet(false)} title="Narration voice">
         <ScrollView>
-          <Row
-            title="Automatic"
-            subtitle="Match the selected Bible version"
-            style={{ paddingHorizontal: 0 }}
-            right={s.narrationMode === "auto" ? <Ionicons name="checkmark" size={20} color={t.accent} /> : null}
-            onPress={() => s.setNarrationMode("auto")}
-          />
-
           <BText variant="caption" soft style={{ paddingVertical: space.sm }}>
             Device voices
           </BText>
@@ -896,8 +894,7 @@ export default function SettingsScreen() {
               subtitle={option.voice ? `${option.subtitle} · ${option.voice.name}` : option.subtitle}
               style={{ paddingHorizontal: 0 }}
               right={
-                s.narrationMode === "manual" &&
-                s.narrationSource !== "youversion" &&
+                s.narrationMode === "manual" && s.narrationSource !== "youversion" &&
                 option.id === s.voiceProfileId ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
@@ -923,9 +920,8 @@ export default function SettingsScreen() {
               subtitle={`${languageName(bible.language)} · ${bible.dramatized ? "Dramatized" : "Narrated"}`}
               style={{ paddingHorizontal: 0 }}
               right={
-                s.narrationMode === "manual" &&
-                s.narrationSource === "youversion" &&
-                bible.stableId === s.audioBibleStableId ? (
+                (s.narrationMode !== "manual" || s.narrationSource === "youversion") &&
+                bible.stableId === (s.audioBibleStableId || defaultAudioBible?.stableId) ? (
                   <Ionicons name="checkmark" size={20} color={t.accent} />
                 ) : null
               }

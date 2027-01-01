@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -11,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { AppAlert as Alert } from "../services/appDialog";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, {
   Extrapolation,

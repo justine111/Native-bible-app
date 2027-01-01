@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from "../beui/Icon";
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  InfoBox,
   Screen,
   Tabs,
   TabsList,
@@ -33,6 +34,7 @@ import { getCatchUpReading } from '../services/readingPlan';
 import { isOnlineVersion } from '../services/onlineBible';
 import { useVersions } from '../hooks/useVersions';
 import { useSettings } from '../store/settings';
+import { AppAlert as Alert } from '../services/appDialog';
 
 const PLAN_DURATIONS = [90, 180, 365];
 const TOPICS = ['faith', 'love', 'prayer', 'hope', 'peace', 'forgiveness', 'wisdom', 'courage', 'grace', 'joy'];
@@ -71,6 +73,7 @@ export default function StudyScreen({ navigation, route }) {
   const [due, setDue] = useState([]);
   const [memorized, setMemorized] = useState([]);
   const [revealed, setRevealed] = useState({});
+  const [topicQuery, setTopicQuery] = useState('');
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -139,6 +142,9 @@ export default function StudyScreen({ navigation, route }) {
       setLoadError(error);
     }
   };
+  const visibleTopics = TOPICS.filter((topic) =>
+    topic.includes(topicQuery.trim().toLowerCase())
+  );
 
   return (
     <Screen>
@@ -149,6 +155,26 @@ export default function StudyScreen({ navigation, route }) {
             Could not load study data: {String(loadError.message || loadError)}
           </BText>
         ) : null}
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {[
+            { key: 'memory', title: 'Review', value: due.length, detail: 'due today' },
+            { key: 'plan', title: 'Plan', value: plan?.readings.length ?? 'Start', detail: 'chapters today' },
+            { key: 'topics', title: 'Topics', value: TOPICS.length, detail: 'to explore' },
+          ].map((item) => (
+            <Card
+              key={item.key}
+              size="compact"
+              onPress={() => setTab(item.key)}
+              style={{ flex: 1, minWidth: 0 }}
+            >
+              <CardContent style={{ gap: 2, padding: space.sm }}>
+                <BText variant="caption" soft numberOfLines={1}>{item.title}</BText>
+                <BText variant="heading" numberOfLines={1}>{item.value}</BText>
+                <BText variant="caption" soft numberOfLines={1} style={{ fontSize: 11 }}>{item.detail}</BText>
+              </CardContent>
+            </Card>
+          ))}
+        </View>
         <Tabs value={tab} onValueChange={setTab} variant="segment">
           <TabsList className="w-full" stretch>
             <TabsTrigger value="memory">Memorize</TabsTrigger>
@@ -268,7 +294,23 @@ export default function StudyScreen({ navigation, route }) {
                 overflow: 'hidden',
               }}
             >
-              {TOPICS.map((topic, index) => (
+              <TextInput
+                accessibilityLabel="Filter study topics"
+                placeholder="Find a topic"
+                placeholderTextColor={t.inkSoft}
+                value={topicQuery}
+                onChangeText={setTopicQuery}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  minHeight: 48,
+                  paddingHorizontal: space.md,
+                  color: t.ink,
+                  backgroundColor: t.surface,
+                  fontSize: 15,
+                }}
+              />
+              {visibleTopics.map((topic, index) => (
                 <Pressable
                   key={topic}
                   accessibilityRole="button"
@@ -284,7 +326,7 @@ export default function StudyScreen({ navigation, route }) {
                     gap: space.md,
                     paddingHorizontal: space.lg,
                     backgroundColor: pressed ? t.surfaceAlt : 'transparent',
-                    borderBottomWidth: index === TOPICS.length - 1 ? 0 : 1,
+                    borderBottomWidth: index === visibleTopics.length - 1 ? 0 : 1,
                     borderBottomColor: t.line,
                   })}
                 >
@@ -306,15 +348,13 @@ export default function StudyScreen({ navigation, route }) {
                   <Ionicons name="chevron-forward" size={18} color={t.inkSoft} />
                 </Pressable>
               ))}
+              {!visibleTopics.length ? (
+                <BText variant="caption" soft style={{ padding: space.md }}>No study topics match.</BText>
+              ) : null}
             </View>
-            <Card variant="muted" size="compact">
-              <CardContent>
-                <BText variant="label">Cross-reference library</BText>
-                <BText variant="caption" soft style={{ marginTop: space.xs }}>
-                  No cross-reference dataset is bundled. References from the existing story catalog are available in Stories; an authorized cross-reference file can be added later.
-                </BText>
-              </CardContent>
-            </Card>
+            <InfoBox title="Cross-reference library" icon="git-compare-outline">
+              No cross-reference dataset is bundled. References from the existing story catalog are available in Stories; an authorized cross-reference file can be added later.
+            </InfoBox>
           </View>
         ) : null}
       </ScrollView>

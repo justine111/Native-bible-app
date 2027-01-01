@@ -15,7 +15,6 @@ import { PRAYER_CATEGORIES, localDateKey, normalizePrayer } from "../store/vigil
 import { htmlToPlainText, noteSnippet, parseNoteBody, parseTags, relativeDate } from "../utils/noteText";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 const SPRING_PRESS = { damping: 18, stiffness: 360, mass: 0.7 };
 const ANSWERED = {
   bgLight: "rgba(31,157,107,0.12)",
@@ -24,7 +23,6 @@ const ANSWERED = {
   dark: "#5FD3A0",
 };
 
-// A small rounded label: icon plus text, used for verse, reminder and status.
 function Badge({ icon, label, color, background }) {
   const t = useTheme();
   const fg = color || t.inkSoft;
@@ -36,11 +34,11 @@ function Badge({ icon, label, color, background }) {
         gap: 4,
         height: 24,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: radius.sm,
         backgroundColor: background || t.surfaceAlt,
       }}
     >
-      {icon ? <Ionicons name={icon} size={12} color={fg} strokeWidth={2} /> : null}
+      {icon ? <Ionicons name={icon} size={12} color={fg} /> : null}
       <BText variant="caption" color={fg} numberOfLines={1} style={{ fontFamily: fonts.uiSemibold, fontSize: 11.5 }}>
         {label}
       </BText>
@@ -51,29 +49,23 @@ function Badge({ icon, label, color, background }) {
 function MiniProgress({ done, total }) {
   const t = useTheme();
   return (
-    <View
-      accessible
-      accessibilityLabel={`${done} of ${total} checklist items done`}
-      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-    >
-      <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: t.surfaceAlt, overflow: "hidden" }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ width: 42, height: 4, borderRadius: 2, backgroundColor: t.surfaceAlt, overflow: "hidden" }}>
         <View
           style={{
             width: `${total ? (done / total) * 100 : 0}%`,
             height: 4,
-            borderRadius: 2,
             backgroundColor: done === total ? t.accent : t.inkSoft,
           }}
         />
       </View>
-      <BText variant="caption" soft style={{ fontFamily: fonts.uiSemibold, fontSize: 11.5 }}>
+      <BText variant="caption" soft style={{ fontSize: 11.5 }}>
         {done}/{total}
       </BText>
     </View>
   );
 }
 
-// A photo from the note or prayer. A small count shows when there are more.
 function Photo({ images, width, height, style }) {
   const t = useTheme();
   const first = images?.[0]?.uri;
@@ -88,14 +80,14 @@ function Photo({ images, width, height, style }) {
             position: "absolute",
             right: 6,
             bottom: 6,
-            height: 20,
             paddingHorizontal: 6,
+            height: 20,
             borderRadius: 10,
             justifyContent: "center",
-            backgroundColor: "rgba(16,24,40,0.65)",
+            backgroundColor: "rgba(16,24,40,0.7)",
           }}
         >
-          <BText variant="caption" color="#FFFFFF" style={{ fontFamily: fonts.uiSemibold, fontSize: 11 }}>
+          <BText variant="caption" color="#FFFFFF" style={{ fontSize: 11 }}>
             +{extra}
           </BText>
         </View>
@@ -110,17 +102,12 @@ function usePressScale(reduced) {
   return {
     style,
     handlers: {
-      onPressIn: () => {
-        if (!reduced) scale.value = withSpring(0.982, SPRING_PRESS);
-      },
-      onPressOut: () => {
-        if (!reduced) scale.value = withSpring(1, SPRING_PRESS);
-      },
+      onPressIn: () => !reduced && (scale.value = withSpring(0.982, SPRING_PRESS)),
+      onPressOut: () => !reduced && (scale.value = withSpring(1, SPRING_PRESS)),
     },
   };
 }
 
-// A note card. compact: a list row with the photo on the left. Otherwise a tile with the photo on top.
 export function NoteCard({ note, onPress, compact = true, reduced = false }) {
   const t = useTheme();
   const press = usePressScale(reduced);
@@ -128,6 +115,7 @@ export function NoteCard({ note, onPress, compact = true, reduced = false }) {
   const plainText = htmlToPlainText(text);
   const tags = parseTags(note.tags);
   const swatch = HIGHLIGHTS.find((h) => h.id === note.color);
+  const cardFill = swatch ? highlightFill(note.color, t.mode) : t.surface;
   const doneCount = todos.filter((x) => x.checked).length;
   const hasPhoto = !!note.images?.[0]?.uri;
   const title = note.title || (plainText ? noteSnippet(plainText, 48) : "Untitled note");
@@ -137,29 +125,23 @@ export function NoteCard({ note, onPress, compact = true, reduced = false }) {
       onPress={onPress}
       {...press.handlers}
       accessibilityRole="button"
-      accessibilityLabel={`Note: ${note.title || "Untitled"}`}
       style={[
         press.style,
         {
-          backgroundColor: t.surface,
+          backgroundColor: cardFill,
           borderRadius: radius.md,
           borderWidth: 1,
-          borderColor: t.line,
+          borderColor: swatch ? swatch.color : t.line,
           overflow: "hidden",
         },
       ]}
     >
       {!compact && hasPhoto ? <Photo images={note.images} width="100%" height={132} /> : null}
-
       <View style={{ flexDirection: "row", gap: space.md, padding: space.md, alignItems: "flex-start" }}>
-        {compact && hasPhoto ? <Photo images={note.images} width={68} height={68} style={{ borderRadius: 12 }} /> : null}
-
+        {compact && hasPhoto ? <Photo images={note.images} width={64} height={64} style={{ borderRadius: radius.sm }} /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            {swatch ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: swatch.color }} />
-            ) : null}
-            <BText variant="heading" numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>
+            <BText variant="heading" numberOfLines={1} style={{ flex: 1, fontSize: 16 }}>
               {title}
             </BText>
             {note.pinned ? <Ionicons name="pin" size={13} color={t.accent} /> : null}
@@ -167,36 +149,27 @@ export function NoteCard({ note, onPress, compact = true, reduced = false }) {
               {relativeDate(note.updated_at)}
             </BText>
           </View>
-
           {plainText ? (
-            <BText
-              variant="caption"
-              numberOfLines={compact ? 2 : 4}
-              style={{ color: t.inkSoft, lineHeight: 19, fontSize: 13.5 }}
-            >
+            <BText variant="caption" soft numberOfLines={compact ? 2 : 4} style={{ lineHeight: 19 }}>
               {noteSnippet(plainText, compact ? 120 : 200)}
             </BText>
           ) : null}
-
           {note.book || todos.length || tags.length ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
               {note.book ? (
                 <Badge
                   icon="book-outline"
-                  label={formatRef(note.book, note.chapter, note.verse)}
+                  label={formatRef(note.book, note.chapter, note.verse, note.end_verse)}
                   color={t.accent}
                   background={t.accentSoft}
                 />
               ) : null}
               {todos.length ? <MiniProgress done={doneCount} total={todos.length} /> : null}
-              {tags.length ? (
-                <BText variant="caption" soft numberOfLines={1} style={{ flexShrink: 1, fontSize: 12 }}>
-                  {tags
-                    .slice(0, 2)
-                    .map((x) => `#${x}`)
-                    .join("  ")}
+              {tags.slice(0, 2).map((tag) => (
+                <BText key={tag} variant="caption" soft style={{ fontSize: 12 }}>
+                  #{tag}
                 </BText>
-              ) : null}
+              ))}
             </View>
           ) : null}
         </View>
@@ -205,7 +178,6 @@ export function NoteCard({ note, onPress, compact = true, reduced = false }) {
   );
 }
 
-// The last seven days as small dots: filled when you prayed that day, ringed for today.
 function WeekDots({ prayedDates, color }) {
   const t = useTheme();
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -214,7 +186,7 @@ function WeekDots({ prayedDates, color }) {
     return { key: localDateKey(d), today: i === 6 };
   });
   return (
-    <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={`Prayed ${prayedDates.length} days`}>
+    <View style={{ flexDirection: "row", gap: 4 }}>
       {days.map((day) => {
         const done = prayedDates.includes(day.key);
         return (
@@ -251,7 +223,7 @@ export function PrayerCard({ prayer, onPress, onPray, compact = true, reduced = 
 
   useEffect(() => {
     if (prayedToday && !reduced) {
-      heartScale.value = withSequence(withTiming(1.2, { duration: 130 }), withSpring(1, SPRING_PRESS));
+      heartScale.value = withSequence(withTiming(1.18, { duration: 120 }), withSpring(1, SPRING_PRESS));
     }
   }, [prayedToday, reduced, heartScale]);
 
@@ -262,7 +234,6 @@ export function PrayerCard({ prayer, onPress, onPray, compact = true, reduced = 
       onPress={onPress}
       {...press.handlers}
       accessibilityRole="button"
-      accessibilityLabel={`Prayer: ${p.title}${p.answered ? ", answered" : ""}`}
       style={[
         press.style,
         {
@@ -275,102 +246,76 @@ export function PrayerCard({ prayer, onPress, onPray, compact = true, reduced = 
       ]}
     >
       {!compact && hasPhoto ? <Photo images={p.images} width="100%" height={116} /> : null}
-
       <View style={{ flexDirection: "row", gap: space.md, padding: space.md, alignItems: "flex-start" }}>
         <View
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 12,
+            width: 42,
+            height: 42,
+            borderRadius: radius.sm,
             backgroundColor: toneBg,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name={p.answered ? "checkmark-circle" : category.icon} size={21} color={tone} />
+          <Ionicons name={p.answered ? "checkmark-circle" : category.icon} size={20} color={tone} />
         </View>
-
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <BText variant="caption" color={tone} style={{ fontFamily: fonts.uiSemibold, fontSize: 12 }}>
+            <BText variant="caption" color={tone} style={{ fontFamily: fonts.uiSemibold }}>
               {p.answered ? "Answered" : category.label}
             </BText>
             {p.reminder.enabled ? (
-              <>
-                <BText variant="caption" soft style={{ fontSize: 12 }}>
-                  {"\u00B7"}
-                </BText>
-                <Ionicons name="notifications-outline" size={12} color={t.inkSoft} />
-                <BText variant="caption" soft style={{ fontSize: 12 }}>
-                  {formatReminderTime(p.reminder.hour, p.reminder.minute)}
-                </BText>
-              </>
+              <BText variant="caption" soft>
+                · {formatReminderTime(p.reminder.hour, p.reminder.minute)}
+              </BText>
             ) : null}
           </View>
-
-          <BText variant="heading" numberOfLines={1} style={{ fontSize: 16, lineHeight: 22 }}>
+          <BText variant="heading" numberOfLines={1} style={{ fontSize: 16 }}>
             {p.title}
           </BText>
-
           {plainBody ? (
-            <BText
-              variant="caption"
-              numberOfLines={compact ? 2 : 3}
-              style={{ color: t.inkSoft, lineHeight: 19, fontSize: 13.5 }}
-            >
+            <BText variant="caption" soft numberOfLines={compact ? 2 : 3} style={{ lineHeight: 19 }}>
               {plainBody}
             </BText>
           ) : null}
-
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
             {p.verse ? (
               <Badge
                 icon="book-outline"
-                label={formatRef(p.verse.book, p.verse.chapter, p.verse.verse)}
+                label={formatRef(p.verse.book, p.verse.chapter, p.verse.verse, p.verse.endVerse)}
                 color={t.accent}
                 background={t.accentSoft}
               />
             ) : null}
-            <WeekDots prayedDates={p.prayedDates} color={p.answered ? answeredColor : t.accent} />
+            <WeekDots prayedDates={p.prayedDates} color={tone} />
             <BText variant="caption" soft style={{ fontSize: 11.5 }}>
-              {p.prayedDates.length} {p.prayedDates.length === 1 ? "day" : "days"}
+              {p.prayedDates.length}d
             </BText>
           </View>
         </View>
-
-        {compact && hasPhoto ? <Photo images={p.images} width={52} height={52} style={{ borderRadius: 12 }} /> : null}
-
         {onPray && !p.answered ? (
           <Animated.View style={heartStyle}>
             <Pressable
               onPress={onPray}
               disabled={prayedToday}
               hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={prayedToday ? "Prayed today" : "Mark prayed today"}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 5,
-                height: 36,
-                paddingHorizontal: 12,
-                borderRadius: 18,
+                gap: 4,
+                height: 34,
+                paddingHorizontal: 11,
+                borderRadius: radius.pill,
                 backgroundColor: prayedToday ? answeredBg : t.accentSoft,
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <Ionicons
                 name={prayedToday ? "checkmark" : "heart-outline"}
-                size={16}
+                size={15}
                 color={prayedToday ? answeredColor : t.accent}
-                strokeWidth={2.25}
               />
-              <BText
-                variant="label"
-                color={prayedToday ? answeredColor : t.accent}
-                style={{ fontSize: 13 }}
-              >
-                {prayedToday ? "Prayed" : "Pray"}
+              <BText variant="label" color={prayedToday ? answeredColor : t.accent} style={{ fontSize: 12.5 }}>
+                {prayedToday ? "Done" : "Pray"}
               </BText>
             </Pressable>
           </Animated.View>

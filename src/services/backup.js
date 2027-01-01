@@ -14,7 +14,7 @@ const MAX_BACKUP_IMAGE_BYTES = 20 * 1024 * 1024;
 function toMarkdown(data) {
   const sections = ['# Bible app backup', '', `Exported: ${data.exportedAt}`, '', '## Notes', ''];
   for (const note of data.notes) {
-    const ref = note.book && note.chapter ? formatRef(note.book, note.chapter, note.verse) : '';
+    const ref = note.book && note.chapter ? formatRef(note.book, note.chapter, note.verse, note.end_verse) : '';
     sections.push(`### ${note.title || ref || 'Untitled note'}`, '', note.body || '', '');
   }
   sections.push('## Highlights', '');
@@ -174,6 +174,9 @@ function validateBackup(data) {
     if (note.pinned !== 0 && note.pinned !== 1) throw new Error(`Note ${index + 1} has an invalid pinned value.`);
     if (note.book != null) validReference(note.book, note.chapter, note.verse, `Note ${index + 1}`);
     else if (note.chapter != null || note.verse != null) throw new Error(`Note ${index + 1} has an incomplete Bible reference.`);
+    if (note.end_verse != null && (!Number.isInteger(note.end_verse) || note.verse == null || note.end_verse < note.verse)) {
+      throw new Error(`Note ${index + 1} has an invalid passage range.`);
+    }
     parseImages(note.images, `Note ${index + 1}`);
   }
 
@@ -284,8 +287,8 @@ export async function restoreUserBackup(data) {
       }
       for (const note of notes) {
         await db.runAsync(
-          'INSERT INTO notes (id, title, body, book, chapter, verse, tags, pinned, color, images, speaker, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [note.id, note.title, note.body, note.book, note.chapter, note.verse, note.tags, note.pinned, note.color, note.images, note.speaker, note.created_at, note.updated_at]
+          'INSERT INTO notes (id, title, body, book, chapter, verse, end_verse, tags, pinned, color, images, speaker, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [note.id, note.title, note.body, note.book, note.chapter, note.verse, note.end_verse ?? null, note.tags, note.pinned, note.color, note.images, note.speaker, note.created_at, note.updated_at]
         );
       }
       for (const bookmark of data.bookmarks) {

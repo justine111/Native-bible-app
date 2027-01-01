@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import Ionicons from "../beui/Icon";
 import { BText, Button, Field, IconButton, Screen, fonts, radius, space, useTheme } from "../beui";
 import { formatRef } from "../data/books";
-import { getVerseText } from "../db/queries";
+import { getReferencePassage } from "../db/queries";
 import { cancelPrayerReminder, ensureReminderPermission, formatReminderTime, scheduleDailyPrayerReminder } from "../services/prayerReminders";
 import { useSettings } from "../store/settings";
 import { PRAYER_CATEGORIES, normalizePrayer, useVigilStore } from "../store/vigil";
@@ -11,6 +11,7 @@ import { deleteJournalImages, pickJournalImage, removedJournalImages } from "../
 import { htmlToPlainText } from "../utils/noteText";
 import RichEditorBox from "../components/RichEditorBox";
 import VerseHelperSheet from "../components/VerseHelperSheet";
+import { AppAlert as Alert } from "../services/appDialog";
 
 const PRESETS = [["Morning", 7, 0], ["Noon", 12, 0], ["Evening", 19, 0]];
 
@@ -24,7 +25,16 @@ export default function PrayerEditorScreen({ navigation, route }) {
   const deletePrayer = useVigilStore((s) => s.deletePrayer);
 
   const initial = useRef({
-    ...normalizePrayer(stored || { id, category: params.category || "request", title: "", body: "", answered: false, verse: params.book ? { book: params.book, chapter: params.chapter, verse: params.verse || 1 } : null }),
+    ...normalizePrayer(
+      stored || {
+        id,
+        category: params.category || "request",
+        title: "",
+        body: "",
+        answered: false,
+        verse: params.book ? { book: params.book, chapter: params.chapter, verse: params.verse ?? null, endVerse: params.endVerse ?? null } : null,
+      }
+    ),
     images: stored?.images || [],
   }).current;
 
@@ -42,8 +52,8 @@ export default function PrayerEditorScreen({ navigation, route }) {
   useEffect(() => {
     if (!verse) return setVerseText("");
     let alive = true;
-    getVerseText(version, verse.book, verse.chapter, verse.verse)
-      .then((txt) => alive && txt && setVerseText(txt))
+    getReferencePassage(version, verse)
+      .then((p) => alive && p?.text && setVerseText(p.text))
       .catch(() => {});
     return () => { alive = false; };
   }, [verse, version]);
@@ -103,7 +113,7 @@ export default function PrayerEditorScreen({ navigation, route }) {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.md }}>
           <Button small variant="ghost" label="Cancel" onPress={() => navigation.goBack()} />
           <BText variant="heading" style={{ flex: 1, textAlign: "center" }}>{id ? "Prayer" : "New prayer"}</BText>
@@ -157,25 +167,20 @@ export default function PrayerEditorScreen({ navigation, route }) {
           />
 
           {verse ? (
-            <View style={{ borderRadius: radius.md, backgroundColor: t.accentSoft, padding: space.md, gap: 4 }}>
+            <View style={{ borderRadius: radius.md, backgroundColor: t.accentSoft, borderLeftWidth: 3, borderLeftColor: t.accent, padding: space.md, gap: 4 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <BText variant="label" color={t.accent}>{formatRef(verse.book, verse.chapter, verse.verse)}</BText>
+                <BText variant="label" color={t.accent}>{formatRef(verse.book, verse.chapter, verse.verse, verse.endVerse)}</BText>
                 <Pressable onPress={() => { setVerse(null); setVerseText(""); }} hitSlop={8}>
                   <Ionicons name="close" size={16} color={t.inkSoft} />
                 </Pressable>
               </View>
               {verseText ? <BText variant="caption" style={{ color: t.ink }}>{verseText}</BText> : null}
             </View>
-          ) : (
-            <Pressable onPress={() => setVerseOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Ionicons name="add-circle-outline" size={20} color={t.ink} />
-              <BText>Add Verse</BText>
-            </Pressable>
-          )}
+          ) : null}
 
           <View style={{ backgroundColor: t.surface, borderRadius: radius.md, borderWidth: 1, borderColor: t.line, padding: space.md, gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <BText variant="heading">Remind me</BText>
+              <BText variant="heading">Daily reminder</BText>
               <Switch value={reminder.enabled} onValueChange={(v) => setReminder({ ...reminder, enabled: v })} trackColor={{ true: t.accent }} />
             </View>
             {reminder.enabled ? (
@@ -199,7 +204,7 @@ export default function PrayerEditorScreen({ navigation, route }) {
               <BText variant="heading">Answered</BText>
               <Switch value={answered} onValueChange={setAnswered} trackColor={{ true: t.accent }} />
             </View>
-            {answered ? <Field placeholder="Testimony..." value={body} onChangeText={setBody} /> : null}
+            {answered ? <Field multiline placeholder="Testimony..." value={body} onChangeText={setBody} /> : null}
           </View>
 
           {id ? <Button variant="ghost" icon="trash-outline" label="Delete prayer" onPress={remove} /> : null}
@@ -211,7 +216,7 @@ export default function PrayerEditorScreen({ navigation, route }) {
         version={version}
         onClose={() => setVerseOpen(false)}
         onSelectVerse={(item) => {
-          setVerse({ book: item.book, chapter: item.chapter, verse: item.verse || 1 });
+          setVerse({ book: item.book, chapter: item.chapter, verse: item.verse, endVerse: item.endVerse });
           setVerseText(item.text || "");
         }}
       />

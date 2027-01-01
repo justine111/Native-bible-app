@@ -90,7 +90,7 @@ function Section({ index, reduced, children, style }) {
 }
 
 function StoryTile({ story, onPress, allowOnline }) {
-  const thumbnail = allowOnline ? getStoryVideoThumbnail(story.id) : null;
+  const thumbnail = getStoryVideoThumbnail(story.id);
   return (
     <Pressable
       onPress={onPress}
@@ -108,6 +108,7 @@ function StoryTile({ story, onPress, allowOnline }) {
         showTitle={false}
         aspectRatio={148 / 190}
         thumbnail={thumbnail}
+        allowOnlineContent={allowOnline}
         fallbackSource={getStoryHeroImage(story.id)}
       />
       <View

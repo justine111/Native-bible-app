@@ -144,22 +144,67 @@ export async function getNote(id) {
 }
 
 // tags: comma separated string, pinned: 0 | 1, color: a highlight color id or ''.
-export async function saveNote({ id, title, body, book, chapter, verse, tags, pinned, color, images, speaker }) {
+export async function saveNote({ id, title, body, book, chapter, verse, endVerse, tags, pinned, color, images, speaker }) {
   const db = await getDb();
   const now = Date.now();
   const serializedImages = JSON.stringify(Array.isArray(images) ? images : []);
   if (id) {
     await db.runAsync(
-      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, tags = ?, pinned = ?, color = ?, images = ?, speaker = ?, updated_at = ? WHERE id = ?',
-      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, id]
+      'UPDATE notes SET title = ?, body = ?, book = ?, chapter = ?, verse = ?, end_verse = ?, tags = ?, pinned = ?, color = ?, images = ?, speaker = ?, updated_at = ? WHERE id = ?',
+      [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, endVerse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, id]
     );
     return id;
   }
   const res = await db.runAsync(
-    'INSERT INTO notes (title, body, book, chapter, verse, tags, pinned, color, images, speaker, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, now]
+    'INSERT INTO notes (title, body, book, chapter, verse, end_verse, tags, pinned, color, images, speaker, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [title || '', body || '', book ?? null, chapter ?? null, verse ?? null, endVerse ?? null, tags || '', pinned ? 1 : 0, color || '', serializedImages, speaker || '', now, now]
   );
   return res.lastInsertRowId;
+}
+
+export async function getReferencePassage(tr, reference) {
+  let verses;
+  if (isOnlineVersion(tr)) {
+    const result = await getOnlineChapter(tr, reference.book, reference.chapter);
+    verses = result.verses;
+  } else {
+    await ensureVersion(tr);
+    const db = await getDb();
+    verses = await db.getAllAsync(
+      'SELECT verse, text FROM verses WHERE tr = ? AND book = ? AND chapter = ? ORDER BY verse',
+      [tr, reference.book, reference.chapter]
+    );
+  }
+
+  const firstVerse = verses[0]?.verse;
+  const lastVerse = verses[verses.length - 1]?.verse;
+  const start = reference.verse ?? firstVerse;
+  const end = reference.endVerse ?? (reference.verse == null ? lastVerse : start);
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < firstVerse ||
+    end > lastVerse ||
+    end < start
+  ) {
+    throw new Error('That passage is outside the available chapter verses.');
+  }
+  const selected = verses.filter((item) => item.verse >= start && item.verse <= end);
+  if (
+    !selected.length ||
+    !verses.some((item) => item.verse === start) ||
+    (reference.endVerse != null && !verses.some((item) => item.verse === end))
+  ) {
+    throw new Error('No verses were found for that passage.');
+  }
+  return {
+    book: reference.book,
+    chapter: reference.chapter,
+    verse: reference.verse,
+    endVerse: reference.endVerse,
+    verses: selected,
+    text: selected.map((item) => `${item.verse} ${item.text}`).join('\n'),
+  };
 }
 
 function parseNoteImages(value) {

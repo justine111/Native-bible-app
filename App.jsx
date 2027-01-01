@@ -30,6 +30,7 @@ import { useFonts } from 'expo-font';
 import { Uniwind } from 'uniwind';
 import { ThemeProvider, fonts, useTheme } from './src/beui';
 import RootNavigator from './src/navigation/RootNavigator';
+import GlobalDialogHost from './src/components/GlobalDialogHost';
 import { hasCompletedOnboarding } from './src/services/onboarding';
 import { useSettings, useSettingsHydrated } from './src/store/settings';
 import { useReducedMotionPreference } from './src/hooks/use-reduced-motion';
@@ -68,6 +69,7 @@ function Shell({ onboardingComplete, onOnboardingComplete }) {
         hasCompletedOnboarding={onboardingComplete}
         onOnboardingComplete={onOnboardingComplete}
       />
+      <GlobalDialogHost />
     </NavigationContainer>
   );
 }

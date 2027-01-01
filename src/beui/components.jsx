@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   Text,
   TextInput,
   View,
@@ -150,6 +152,31 @@ export function Surface({ children, style, onPress, ...rest }) {
   return (
     <View style={[base, style]} {...rest}>
       {children}
+    </View>
+  );
+}
+
+export function InfoBox({ title, children, icon = "information-circle-outline", style }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        {
+          flexDirection: "row",
+          alignItems: "flex-start",
+          gap: space.sm,
+          padding: space.md,
+          borderRadius: radius.md,
+          backgroundColor: t.accentSoft,
+        },
+        style,
+      ]}
+    >
+      <Ionicons name={icon} size={18} color={t.accent} />
+      <View style={{ flex: 1, gap: 2 }}>
+        {title ? <BText variant="label" color={t.accent}>{title}</BText> : null}
+        <BText variant="caption" style={{ color: t.ink }}>{children}</BText>
+      </View>
     </View>
   );
 }
@@ -569,56 +596,61 @@ export function Sheet({ visible, onClose, title, children }) {
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Animated.View
-          style={[
-            {
-              position: "absolute",
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: t.scrim,
-            },
-            backdropStyle,
-          ]}
-        >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
-        </Animated.View>
-        <Animated.View
-          style={[
-            {
-              backgroundColor: t.surface,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              borderTopWidth: 1,
-              borderColor: t.line,
-              paddingTop: space.md,
-              paddingBottom: insets.bottom + space.lg,
-              paddingHorizontal: space.lg,
-              maxHeight: "88%",
-            },
-            sheetStyle,
-          ]}
-        >
-          <View
-            style={{
-              alignSelf: "center",
-              width: 40,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: t.line,
-              marginBottom: space.md,
-            }}
-          />
-          {title ? (
-            <BText variant="title" style={{ marginBottom: space.md }}>
-              {title}
-            </BText>
-          ) : null}
-          {children}
-        </Animated.View>
-      </View>
+      <KeyboardAvoidingView
+        style={{ flex: 1, justifyContent: "flex-end" }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <View style={{ flex: 1, justifyContent: "flex-end" }}>
+          <Animated.View
+            style={[
+              {
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: t.scrim,
+              },
+              backdropStyle,
+            ]}
+          >
+            <Pressable style={{ flex: 1 }} onPress={onClose} />
+          </Animated.View>
+          <Animated.View
+            style={[
+              {
+                backgroundColor: t.surface,
+                borderTopLeftRadius: radius.lg,
+                borderTopRightRadius: radius.lg,
+                borderTopWidth: 1,
+                borderColor: t.line,
+                paddingTop: space.md,
+                paddingBottom: insets.bottom + space.lg,
+                paddingHorizontal: space.lg,
+                maxHeight: "88%",
+              },
+              sheetStyle,
+            ]}
+          >
+            <View
+              style={{
+                alignSelf: "center",
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: t.line,
+                marginBottom: space.md,
+              }}
+            />
+            {title ? (
+              <BText variant="title" style={{ marginBottom: space.md }}>
+                {title}
+              </BText>
+            ) : null}
+            {children}
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

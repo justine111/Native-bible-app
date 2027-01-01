@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import {
@@ -11,6 +11,7 @@ import {
   useTheme,
 } from '../beui';
 import { Button, IconButton } from '../components/vui';
+import { AppAlert as Alert } from '../services/appDialog';
 import { formatRef } from '../data/books';
 
 const CARD_STYLES = [

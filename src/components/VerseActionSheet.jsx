@@ -138,7 +138,7 @@ export default function VerseActionSheet({
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
-          <VTile icon="headset" label="Listen" onPress={onListen} />
+          <VTile icon="headset" label="Listen" onPress={onListen} disabled={!onListen} />
           {onCompare ? <VTile icon="git-compare-outline" label="Compare" onPress={onCompare} /> : null}
           <VTile
             icon={bookmarked ? 'bookmark' : 'bookmark-outline'}

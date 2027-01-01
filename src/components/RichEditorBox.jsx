@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Alert, Image, Pressable, TextInput, View } from "react-native";
+import { Image, Pressable, TextInput, View } from "react-native";
 import Ionicons from "../beui/Icon";
-import { BText, radius, space, useTheme } from "../beui";
+import { BText, fonts, radius, space, useTheme } from "../beui";
+import { AppAlert as Alert } from "../services/appDialog";
 import ImageViewerModal from "./ImageViewerModal";
 
 export default function RichEditorBox({
@@ -36,6 +37,7 @@ export default function RichEditorBox({
         style={{
           minHeight,
           color: t.ink,
+          fontFamily: fonts.ui,
           fontSize: 16,
           lineHeight: 24,
           padding: space.md,
@@ -44,26 +46,28 @@ export default function RichEditorBox({
         }}
       />
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        {onOpenVerseHelper ? (
-          <Pressable
-            onPress={onOpenVerseHelper}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
-          >
-            <Ionicons name="add-circle-outline" size={19} color={t.ink} />
-            <BText variant="caption">Add Verse</BText>
-          </Pressable>
-        ) : null}
-        {onAddImage ? (
-          <Pressable
-            onPress={onAddImage}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
-          >
-            <Ionicons name="image-outline" size={19} color={t.ink} />
-            <BText variant="caption">Image</BText>
-          </Pressable>
-        ) : null}
-      </View>
+      {onOpenVerseHelper || onAddImage ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          {onOpenVerseHelper ? (
+            <Pressable
+              onPress={onOpenVerseHelper}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
+            >
+              <Ionicons name="book-outline" size={18} color={t.accent} />
+              <BText variant="caption" color={t.accent}>Add verse</BText>
+            </Pressable>
+          ) : null}
+          {onAddImage ? (
+            <Pressable
+              onPress={onAddImage}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
+            >
+              <Ionicons name="image-outline" size={18} color={t.ink} />
+              <BText variant="caption">Add image</BText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {images.length > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -71,9 +75,9 @@ export default function RichEditorBox({
             <View
               key={img.uri || i}
               style={{
-                width: 96,
-                height: 96,
-                borderRadius: radius.sm,
+                width: 92,
+                height: 92,
+                borderRadius: radius.md,
                 overflow: "hidden",
                 borderWidth: 1,
                 borderColor: t.line,
